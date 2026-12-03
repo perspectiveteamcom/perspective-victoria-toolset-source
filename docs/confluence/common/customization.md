@@ -48,11 +48,11 @@
 | `scrape.yml` | `vmagent-prod -promscrape.config=scrape.yml -promscrape.config.dryRun` | `systemctl restart observability-<slug>-vmagent` / `docker compose restart vmagent` |
 | `php.env` | — (значення читаються при старті процесу) | Повторне підключення оточення через проєктний майстер або ручне застосування до FPM, cron та consumers з їхнім перезапуском |
 | `exporters/*.cnf`, `exporters.env` | — | Перезапуск лише відповідного exporter-юніта |
-| Проєктні `alerts.yml` | `docker compose run --rm --no-deps vmalert-<slug> -rule=/etc/vmalert/alerts.yml -dryRun` | `docker compose kill -s SIGHUP vmalert-<slug>` |
+| Проєктні `alerts.yml` | `docker compose run --rm --no-deps project-vmalert -rule=/etc/vmalert/projects/*.yml -dryRun` | Перегенеруйте спільну конфігурацію та застосуйте її через `docker compose up -d --no-deps project-vmalert` |
 | `alertmanager.yml` | `amtool check-config` (див. нижче) | `docker compose kill -s SIGHUP alertmanager` |
 | `secrets/auth.yml` (токени vmauth) | — | `docker compose exec -T vmauth /bin/sh -c 'kill -HUP 1'` |
 | Панелі Grafana (JSON provisioning) | Запит спершу в Explore | Підхоплюється автоматично за інтервалом provisioning |
-| `synthetic.json` / `synthetic-auth.env` | — | `docker compose up -d --no-deps synthetic-<slug>` (зміна `env_file` потребує `up`, не `restart`) |
+| `synthetic.json` / `synthetic-auth.env` | — | Перегенеруйте спільну конфігурацію та застосуйте її через `docker compose up -d --no-deps synthetic synthetic-collector` |
 
 Нюанси:
 
@@ -142,28 +142,18 @@ SYNTHETIC_HTTP_USERNAME='monitoring'
 SYNTHETIC_HTTP_PASSWORD='пароль облікового запису для перевірок'
 ```
 
-Комплекти підключають цей необов'язковий файл через `env_file` у службі `synthetic-<project>` центрального Compose-файлу:
-
-```yaml
-env_file:
-  - path: ./projects/shop-stage/central/synthetic-auth.env
-    required: false
-```
-
-Шлях у прикладі відносний до `/opt/victoria`, де лежить головний Compose-файл. Підставте назву свого середовища. Пароль не записуйте в `synthetic.json`: цей файл доступний для читання процесу браузера й використовується у проєктних комплектах. Credentials із `synthetic-auth.env` передаються тільки центральному браузеру та обмежені `origin` перевірки.
-
-Застосуйте зміни з `/opt/victoria`, використовуючи повний збережений список `COMPOSE_FILE` або всі потрібні `-f`:
+Пароль зберігайте у `synthetic-auth.env`. Він застосовується лише до `origin` відповідного магазину. Після редагування повторно підключіть комплект у майстрі або виконайте `./observability render-shared-synthetic BUNDLE [BUNDLE ...]` з усіма активними комплектами. Для ручного застосування додайте до повного списку Compose-файлів `compose.synthetic.yaml` та `.local/synthetic/compose.yaml` і запустіть:
 
 ```bash
-docker compose up -d --no-deps --build synthetic-shop-stage
-docker compose logs --since 2m synthetic-shop-stage
+docker compose up -d --no-deps synthetic synthetic-collector
+docker compose logs --since 2m synthetic
 ```
 
-Зміна `env_file` потребує `up`, а не лише `restart`. У журналі очікується `success: true` для кожного сценарію. Синтетичний браузер встановлює DNT і не створює RUM-вимірювань: він перевіряє сторінки, а FCP/INP та браузерні помилки надходять від реальних вибраних sampling відвідувань зі згодою. [Налаштування HTTP authentication у Playwright](https://playwright.dev/docs/network#http-authentication).
+У журналі очікується `success: true` для кожного сценарію. Синтетичний браузер встановлює DNT і не створює RUM-вимірювань: він перевіряє сторінки, а FCP/INP та браузерні помилки надходять від реальних вибраних sampling відвідувань зі згодою. [Налаштування HTTP authentication у Playwright](https://playwright.dev/docs/network#http-authentication).
 
 ## Алерти та recording rules
 
-Стандартні [алерти проєкту](project-alerts.md) обчислює Grafana. Власні правила з `central/alerts.yml` обчислює `vmalert-<slug>`. Він читає тільки відповідний обліковий запис сховища. Додайте групу до `groups` у `projects/shop-stage/central/alerts.yml`:
+Стандартні [алерти проєкту](project-alerts.md) обчислює Grafana. Власні правила з `central/alerts.yml` обчислює спільний `project-vmalert`. Кожна група правил читає дані відповідного облікового запису сховища. Додайте групу до `groups` у `projects/shop-stage/central/alerts.yml`:
 
 ```yaml
 - name: project-queues
@@ -181,13 +171,12 @@ docker compose logs --since 2m synthetic-shop-stage
 
 Це приклад порога. Перед його застосуванням перевірте назву метрики в Explore та звичайну довжину черг свого магазину. Відсутність метрики відрізняється від нуля; для контролю відсутніх даних додайте окреме правило лише для обов'язкового джерела. Генератор не додає `MagentoCronMissing` у комплект без `otel`.
 
-У `/opt/victoria` задайте `COMPOSE_FILE` з головним і всіма встановленими проєктними Compose-файлами або передавайте їх через `-f`. Перевірте й перечитайте правила:
+Повторно підключіть комплект у майстрі або виконайте `./observability render-shared-project-alerts BUNDLE [BUNDLE ...]` з усіма активними комплектами. Для ручної перевірки додайте до повного списку Compose-файлів `compose.project-alerts.yaml` і `.local/project-alerts/compose.yaml`:
 
 ```bash
-docker compose run --rm --no-deps vmalert-shop-stage \
-  -rule=/etc/vmalert/alerts.yml -dryRun
-docker compose kill -s SIGHUP vmalert-shop-stage
-docker compose logs --since 2m vmalert-shop-stage
+docker compose run --rm --no-deps project-vmalert   '-rule=/etc/vmalert/projects/*.yml' -dryRun
+docker compose up -d --no-deps project-vmalert
+docker compose logs --since 2m project-vmalert
 ```
 
 Перевірка синтаксису не підтверджує правильність порога. Виконайте вираз у Grafana, перевірте стан правила та доставку тестового сповіщення у своєму тестовому середовищі. `config/central-alerts.yml` контролює сам центр; проєктні правила туди не додають.
