@@ -1,0 +1,16 @@
+[Unit]
+Description=Observability exporter blackbox
+After=network-online.target
+
+[Service]
+User=observability
+Group=observability
+EnvironmentFile=-{{.AgentRoot}}/exporters/exporters.env
+ExecStart=/usr/local/bin/blackbox_exporter --web.listen-address=127.0.0.1:9115 --config.file={{.AgentRoot}}/blackbox.yml
+Restart=on-failure
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=read-only
+
+[Install]
+WantedBy=multi-user.target

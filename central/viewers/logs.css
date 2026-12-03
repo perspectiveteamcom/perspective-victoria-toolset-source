@@ -1,0 +1,2 @@
+/* Grafana's datasource fixes the tenant; this control cannot switch projects. */
+.vm-tenant-input { display: none; }

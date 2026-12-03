@@ -1,0 +1,96 @@
+[
+  {
+    "job_name": "node",
+    "static_configs": [
+      {
+        "targets": [
+          "127.0.0.1:9100"
+        ]
+      }
+    ]
+  },
+  {
+    "job_name": "redis",
+    "static_configs": [
+      {
+        "targets": [
+          "127.0.0.1:9121"
+        ]
+      }
+    ]
+  },
+  {
+    "job_name": "mysql",
+    "static_configs": [
+      {
+        "targets": [
+          "127.0.0.1:9104"
+        ]
+      }
+    ]
+  },
+  {
+    "job_name": "php-fpm",
+    "static_configs": [
+      {
+        "targets": [
+          "127.0.0.1:9253"
+        ]
+      }
+    ]
+  },
+  {
+    "job_name": "opensearch",
+    "static_configs": [
+      {
+        "targets": [
+          "127.0.0.1:9114"
+        ]
+      }
+    ]
+  },
+  {
+    "job_name": "rabbitmq",
+    "static_configs": [
+      {
+        "targets": [
+          "127.0.0.1:15692"
+        ]
+      }
+    ]
+  },
+  {
+    "job_name": "varnish",
+    "metrics_path": "/probe",
+    "params": {
+      "module": [
+        "tcp_connect"
+      ]
+    },
+    "static_configs": [
+      {
+        "targets": [
+          "127.0.0.1:6081"
+        ]
+      }
+    ],
+    "relabel_configs": [
+      {
+        "source_labels": [
+          "__address__"
+        ],
+        "target_label": "__param_target"
+      },
+      {
+        "source_labels": [
+          "__param_target"
+        ],
+        "target_label": "instance"
+      },
+      {
+        "target_label": "__address__",
+        "replacement": "127.0.0.1:9115"
+      }
+    ]
+  }
+]

@@ -1,0 +1,19 @@
+{
+  "OTEL_PHP_AUTOLOAD_ENABLED": "true",
+  "OTEL_PHP_DISABLED_INSTRUMENTATIONS": "pdo",
+  "OTEL_SERVICE_NAME": "magento",
+  "OTEL_RESOURCE_ATTRIBUTES": "service.namespace=magento,deployment.environment.name=production",
+  "OTEL_EXPORTER_OTLP_ENDPOINT": "http://observability-collector:4318",
+  "OTEL_EXPORTER_OTLP_PROTOCOL": "http/protobuf",
+  "OTEL_EXPORTER_OTLP_TIMEOUT": "1000",
+  "OTEL_TRACES_EXPORTER": "otlp",
+  "OTEL_METRICS_EXPORTER": "otlp",
+  "OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE": "delta",
+  "OTEL_LOGS_EXPORTER": "otlp",
+  "OTEL_TRACES_SAMPLER": "parentbased_traceidratio",
+  "OTEL_TRACES_SAMPLER_ARG": "0.1",
+  "OTEL_PROPAGATORS": "tracecontext",
+  "OBSERVABILITY_PROFILING_ENABLED": "false",
+  "OBSERVABILITY_PROFILING_RATIO": "0.1",
+  "OBSERVABILITY_PROFILING_ENDPOINT": "http://profile-gateway:8080/v1/profiles"
+}

@@ -1,0 +1,16 @@
+[Unit]
+Description=Observability exporter redis
+After=network-online.target
+
+[Service]
+User=observability
+Group=observability
+EnvironmentFile=-{{.AgentRoot}}/exporters/exporters.env
+ExecStart=/usr/local/bin/redis_exporter -web.listen-address=127.0.0.1:9121 -redis.addr=${REDIS_ADDR}
+Restart=on-failure
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=read-only
+
+[Install]
+WantedBy=multi-user.target

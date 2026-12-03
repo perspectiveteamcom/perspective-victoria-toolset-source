@@ -1,0 +1,16 @@
+[Unit]
+Description=Observability exporter fpm
+After=network-online.target
+
+[Service]
+User=observability
+Group=observability
+EnvironmentFile=-{{.AgentRoot}}/exporters/exporters.env
+ExecStart=/usr/local/bin/php-fpm_exporter server --web.listen-address=127.0.0.1:9253
+Restart=on-failure
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=read-only
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,33 @@
+{
+  "resourceMetrics": [
+    {
+      "resource": {
+        "attributes": [
+          {
+            "key": "service.name",
+            "value": {
+              "stringValue": "observability-smoke"
+            }
+          }
+        ]
+      },
+      "scopeMetrics": [
+        {
+          "metrics": [
+            {
+              "name": "observability_smoke_number_TRACE_ID",
+              "gauge": {
+                "dataPoints": [
+                  {
+                    "timeUnixNano": "START_NANO",
+                    "asInt": "42"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

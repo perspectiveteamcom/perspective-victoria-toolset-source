@@ -1,0 +1,3 @@
+[client]
+user=observability
+password=REPLACE_FROM_SECRET_MANAGER

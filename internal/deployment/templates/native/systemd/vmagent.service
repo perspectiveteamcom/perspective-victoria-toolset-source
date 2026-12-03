@@ -1,0 +1,23 @@
+[Unit]
+Description=Observability {{.Slug}} vmagent
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+User=observability
+Group=observability
+EnvironmentFile={{.AgentRoot}}/agent.env
+StateDirectory=observability-{{.Slug}}/metrics
+StateDirectoryMode=0750
+ExecStart=/usr/local/bin/vmagent-prod -httpListenAddr=127.0.0.1:8429 -promscrape.config={{.AgentRoot}}/scrape.yml -remoteWrite.url={{.Endpoint}}/prometheus/api/v1/write -remoteWrite.bearerTokenFile={{.AgentRoot}}/write-token -remoteWrite.tmpDataPath={{.State}}/metrics -remoteWrite.maxDiskUsagePerURL=1GB -memory.allowedBytes=128MiB
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=read-only
+UMask=0027
+
+[Install]
+WantedBy=multi-user.target

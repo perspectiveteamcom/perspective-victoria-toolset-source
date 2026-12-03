@@ -1,0 +1,57 @@
+[
+  {
+    "sql": "SELECT s.status,COALESCE(j.jobs,0) AS jobs,TIMESTAMPDIFF(SECOND,'1970-01-01 00:00:00',UTC_TIMESTAMP()) AS observed, CASE WHEN JSON_TYPE(JSON_EXTRACT(h.marker,'$.version'))='INTEGER' AND JSON_EXTRACT(h.marker,'$.version')=1 AND JSON_TYPE(JSON_EXTRACT(h.marker,'$.sufficient'))='BOOLEAN' AND JSON_UNQUOTE(JSON_EXTRACT(h.marker,'$.sufficient'))='true' AND JSON_TYPE(JSON_EXTRACT(h.marker,'$.since'))='INTEGER' AND JSON_UNQUOTE(JSON_EXTRACT(h.marker,'$.fingerprint')) REGEXP '^[a-f0-9]{64}$' AND h.finished_at>=UTC_TIMESTAMP()-INTERVAL 180 SECOND AND JSON_EXTRACT(h.marker,'$.since')>0 AND JSON_EXTRACT(h.marker,'$.since')<=TIMESTAMPDIFF(SECOND,'1970-01-01 00:00:00',h.finished_at) THEN CAST(JSON_UNQUOTE(JSON_EXTRACT(h.marker,'$.since')) AS UNSIGNED) ELSE 0 END AS history_since, CASE WHEN (CASE WHEN JSON_TYPE(JSON_EXTRACT(h.marker,'$.version'))='INTEGER' AND JSON_EXTRACT(h.marker,'$.version')=1 AND JSON_TYPE(JSON_EXTRACT(h.marker,'$.sufficient'))='BOOLEAN' AND JSON_UNQUOTE(JSON_EXTRACT(h.marker,'$.sufficient'))='true' AND JSON_TYPE(JSON_EXTRACT(h.marker,'$.since'))='INTEGER' AND JSON_UNQUOTE(JSON_EXTRACT(h.marker,'$.fingerprint')) REGEXP '^[a-f0-9]{64}$' AND h.finished_at>=UTC_TIMESTAMP()-INTERVAL 180 SECOND AND JSON_EXTRACT(h.marker,'$.since')>0 AND JSON_EXTRACT(h.marker,'$.since')<=TIMESTAMPDIFF(SECOND,'1970-01-01 00:00:00',h.finished_at) THEN CAST(JSON_UNQUOTE(JSON_EXTRACT(h.marker,'$.since')) AS UNSIGNED) ELSE 0 END)>0 AND (CASE WHEN JSON_TYPE(JSON_EXTRACT(h.marker,'$.version'))='INTEGER' AND JSON_EXTRACT(h.marker,'$.version')=1 AND JSON_TYPE(JSON_EXTRACT(h.marker,'$.sufficient'))='BOOLEAN' AND JSON_UNQUOTE(JSON_EXTRACT(h.marker,'$.sufficient'))='true' AND JSON_TYPE(JSON_EXTRACT(h.marker,'$.since'))='INTEGER' AND JSON_UNQUOTE(JSON_EXTRACT(h.marker,'$.fingerprint')) REGEXP '^[a-f0-9]{64}$' AND h.finished_at>=UTC_TIMESTAMP()-INTERVAL 180 SECOND AND JSON_EXTRACT(h.marker,'$.since')>0 AND JSON_EXTRACT(h.marker,'$.since')<=TIMESTAMPDIFF(SECOND,'1970-01-01 00:00:00',h.finished_at) THEN CAST(JSON_UNQUOTE(JSON_EXTRACT(h.marker,'$.since')) AS UNSIGNED) ELSE 0 END)<=TIMESTAMPDIFF(SECOND,'1970-01-01 00:00:00',UTC_TIMESTAMP()-INTERVAL 1 DAY) THEN 1 ELSE 0 END AS history_ready FROM (SELECT 'pending' AS status UNION ALL SELECT 'running' AS status UNION ALL SELECT 'success' AS status UNION ALL SELECT 'missed' AS status UNION ALL SELECT 'error' AS status) s LEFT JOIN (SELECT status,COUNT(*) AS jobs FROM `TABLE_PREFIX_cron_schedule` WHERE scheduled_at >= UTC_TIMESTAMP() - INTERVAL 1 DAY AND scheduled_at <= UTC_TIMESTAMP() GROUP BY status) j ON j.status=s.status LEFT JOIN (SELECT CASE WHEN JSON_VALID(messages) THEN messages ELSE '{}' END AS marker,finished_at FROM `TABLE_PREFIX_cron_schedule` WHERE job_code='perspective_observability_heartbeat' AND status='success' AND finished_at<=UTC_TIMESTAMP() ORDER BY finished_at DESC,schedule_id DESC LIMIT 1) h ON 1=1",
+    "metrics": [
+      {
+        "metric_name": "magento.cron.sql.retained.jobs",
+        "value_column": "jobs",
+        "attribute_columns": [
+          "status"
+        ],
+        "data_type": "gauge",
+        "description": "Retained cron_schedule rows scheduled during the previous 24 hours; requires sufficient Magento history retention"
+      },
+      {
+        "metric_name": "magento.cron.sql.observed",
+        "value_column": "observed",
+        "unit": "s",
+        "data_type": "gauge",
+        "attribute_columns": [
+          "status"
+        ],
+        "description": "UTC time of the successful counts query; this is not a Magento heartbeat"
+      },
+      {
+        "metric_name": "magento.cron.sql.history.since",
+        "value_column": "history_since",
+        "unit": "s",
+        "data_type": "gauge",
+        "attribute_columns": [
+          "status"
+        ],
+        "description": "Start of continuous sufficient Magento retention checks; zero when unqualified"
+      },
+      {
+        "metric_name": "magento.cron.sql.history.ready",
+        "value_column": "history_ready",
+        "data_type": "gauge",
+        "attribute_columns": [
+          "status"
+        ],
+        "description": "One only after 24h of sufficient retention with a fresh successful Magento heartbeat"
+      }
+    ]
+  },
+  {
+    "sql": "SELECT COALESCE(TIMESTAMPDIFF(SECOND,'1970-01-01 00:00:00',MAX(finished_at)),0) AS heartbeat FROM `TABLE_PREFIX_cron_schedule` WHERE job_code='perspective_observability_heartbeat' AND status='success' AND finished_at<=UTC_TIMESTAMP()",
+    "metrics": [
+      {
+        "metric_name": "magento.cron.sql.heartbeat",
+        "value_column": "heartbeat",
+        "unit": "s",
+        "data_type": "gauge",
+        "description": "UTC completion time of the latest successful Magento heartbeat; zero if absent"
+      }
+    ]
+  }
+]

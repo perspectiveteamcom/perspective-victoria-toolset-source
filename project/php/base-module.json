@@ -1,0 +1,13 @@
+{
+  "format": 1,
+  "name": "perspective/module-observability",
+  "minimum_version": "1.2.0",
+  "maximum_version_exclusive": "2.0.0",
+  "constraint": ">=1.2.0 <2.0.0",
+  "release_status": "published",
+  "candidate_version": "1.2.0",
+  "release_tag": "v1.2.0",
+  "release_reference": "0d7ca822d56bd755e6a2f0d9059b618464e85c86",
+  "repository": "https://github.com/perspectiveteamcom/magento2-observability.git",
+  "capabilities": ["independent-runtime-v1", "heartbeat-v1", "cron-retention-v1", "browser-configuration-v1", "rum-v2"]
+}

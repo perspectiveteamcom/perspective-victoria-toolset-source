@@ -1,0 +1,15 @@
+{
+  "format": 1,
+  "name": "perspective/module-observability-otel",
+  "repository": "https://github.com/perspectiveteamcom/magento2-observability-otel.git",
+  "reference": "b67f4a1c405cdd2bfd83f45b666c6ec18091cfec",
+  "constraint": "3.1.0",
+  "license": "MIT",
+  "standalone_pdo": {
+    "name": "open-telemetry/opentelemetry-auto-pdo",
+    "version": "0.2.0",
+    "reference": "7a267a801d8337e9a7bff9de644c808d8d789e0d"
+  },
+  "upstream": "https://github.com/mumzworld-tech/magento2-opentelemetry",
+  "upstream_reference": "bd28492741bea7c851dccdb379feeb141f71da48"
+}

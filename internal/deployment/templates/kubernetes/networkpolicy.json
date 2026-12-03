@@ -1,0 +1,50 @@
+{
+  "apiVersion": "networking.k8s.io/v1",
+  "kind": "NetworkPolicy",
+  "metadata": {
+    "name": "observability-ingress",
+    "namespace": "MODULENAMESPACE"
+  },
+  "spec": {
+    "podSelector": {
+      "matchLabels": {
+        "app.kubernetes.io/name": "observability",
+        "observability-project": "MODULEPROJECT"
+      }
+    },
+    "policyTypes": [
+      "Ingress"
+    ],
+    "ingress": [
+      {
+        "from": [
+          {
+            "podSelector": {
+              "matchLabels": {
+                "observability-client": "MODULEPROJECT"
+              }
+            }
+          }
+        ],
+        "ports": [
+          {
+            "protocol": "TCP",
+            "port": 4318
+          },
+          {
+            "protocol": "TCP",
+            "port": 9411
+          },
+          {
+            "protocol": "TCP",
+            "port": 8081
+          },
+          {
+            "protocol": "TCP",
+            "port": 8082
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,5 @@
+{
+  "file": "static/index-BnlA8PtW.js",
+  "before": "var I8=(e,t,n,r)=>{let i=e.get(t);if(!i)return n;let a=TBe(e,i,r),o;return a?(o={spanID:i.spanID,sectionStart:a.endTime,sectionEnd:r||i.endTime},o.sectionStart!==o.sectionEnd&&n.push(o),I8(e,a.spanID,n)):(o={spanID:i.spanID,sectionStart:i.startTime,sectionEnd:r||i.endTime},o.sectionStart!==o.sectionEnd&&n.push(o),i.parentSpanID&&I8(e,i.parentSpanID,n,i.startTime)),n};",
+  "after": "var I8=(e,t,n,r)=>{let budget=e.size*4+1;while(t){if(--budget<0)throw new Error(\"Cyclic critical path\");let i=e.get(t);if(!i)break;let a=TBe(e,i,r),o={spanID:i.spanID,sectionStart:a?a.endTime:i.startTime,sectionEnd:r||i.endTime};if(o.sectionStart!==o.sectionEnd)n.push(o);if(a){t=a.spanID;r=undefined}else{t=i.parentSpanID;r=i.startTime}}return n};"
+}

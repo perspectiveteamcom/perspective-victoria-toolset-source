@@ -1,0 +1,101 @@
+apiVersion: 1
+templates:
+  - orgId: 1
+    name: Observability Slack
+    template: |
+      {{ define "observability.slack.issue" -}}
+        {{- $id := .Labels.alert_template -}}
+        {{- $resolved := eq .Status "resolved" -}}
+        {{- if eq .Labels.alertname "DatasourceError" }}{{ if $resolved }}Grafana checks resumed{{ else }}Grafana could not run the check{{ end }}
+        {{- else if eq .Labels.alertname "DatasourceNoData" }}{{ if $resolved }}Monitoring data is available again{{ else }}No monitoring data for this check{{ end }}
+        {{- else if eq $id "search" -}}
+          {{- if eq .Labels.job "opensearch" }}OpenSearch
+          {{- else if eq .Labels.job "elasticsearch" }}Elasticsearch
+          {{- else }}Search{{ end -}}
+          {{- if $resolved }} is back online{{ else }} is unavailable{{ end -}}
+        {{- else if eq $id "mysql" }}{{ if $resolved }}MySQL is back online{{ else }}MySQL is unavailable{{ end }}
+        {{- else if eq $id "redis" -}}
+          {{- if eq .Labels.job "valkey" }}Valkey{{ else }}Redis{{ end -}}
+          {{- if $resolved }} is back online{{ else }} is unavailable{{ end -}}
+        {{- else if eq $id "varnish" }}{{ if $resolved }}Varnish is back online{{ else }}Varnish is unavailable{{ end }}
+        {{- else if eq $id "fpm" }}{{ if $resolved }}PHP-FPM is back online{{ else }}PHP-FPM is unavailable{{ end }}
+        {{- else if eq $id "storefront" }}{{ if $resolved }}Storefront HTTPS check recovered{{ else }}Storefront HTTPS check failing{{ end }}
+        {{- else if eq $id "storefront-access" }}{{ if $resolved }}Central monitor access warning cleared{{ else }}Central monitoring requests rejected{{ with .Values.A }} (HTTP {{ printf "%.0f" . }}){{ end }}{{ end }}
+        {{- else if eq $id "storefront-probe" }}{{ if $resolved }}Storefront checks resumed{{ else }}No results from the storefront HTTPS check{{ end }}
+        {{- else if eq $id "errors" }}{{ if $resolved }}Magento error alert cleared{{ else }}Magento error logs remain elevated{{ end }}
+        {{- else if eq $id "latency" }}{{ if $resolved }}Magento route latency alert cleared{{ else }}Sustained increase in Magento route latency{{ end }}
+        {{- else if eq $id "http5xx" }}{{ if $resolved }}Server error rate is below the alert threshold{{ else }}Server error rate is above the alert threshold{{ end }}
+        {{- else if eq $id "bot-traffic" }}{{ if $resolved }}Magento traffic and rejection or saturation recovered{{ else }}Unusual Magento traffic with rejection or saturation{{ end }}
+        {{- else if eq $id "scrape" }}{{ if $resolved }}Metrics collection resumed{{ else }}Metrics collection failed{{ end }}
+        {{- else if eq $id "profile-delay" }}{{ if $resolved }}PHP profile exports recovered{{ else }}PHP profile exports are delayed{{ end }}
+        {{- else if eq $id "profile-capacity" }}{{ if $resolved }}PHP profile queue is below the alert threshold{{ else }}PHP profile queue is nearly full{{ end }}
+        {{- else if eq $id "browser-journey" }}{{ if $resolved }}Browser journey alert cleared{{ else }}Central browser could not complete a journey{{ end }}
+        {{- else if eq $id "browser-runner" }}{{ if $resolved }}Browser checks resumed{{ else }}No results from browser checks{{ end }}
+        {{- else if eq $id "disk" }}{{ if $resolved }}Free disk space recovered{{ else }}Low disk space{{ end }}
+        {{- else if eq $id "memory" }}{{ if $resolved }}Available memory recovered{{ else }}Low available memory{{ end }}
+        {{- else if eq $id "fpm-queue" }}{{ if $resolved }}PHP-FPM request queue cleared{{ else }}PHP-FPM requests are queueing{{ end }}
+        {{- else if eq $id "cron" }}{{ if $resolved }}Magento scheduler heartbeat alert cleared{{ else }}Magento scheduler heartbeat is overdue{{ end }}
+        {{- else if eq $id "cron-telemetry" }}{{ if $resolved }}Magento cron SQL observations resumed{{ else }}Magento cron SQL observations are stale{{ end }}
+        {{- else if eq $id "slo-burn" }}{{ if $resolved }}Magento error budget consumption has slowed{{ else }}Magento is using its error budget too quickly{{ end }}
+        {{- else if .Annotations.summary }}{{ if $resolved }}Resolved · {{ end }}{{ .Annotations.summary }}
+        {{- else if .Labels.alertname }}{{ if $resolved }}Resolved · {{ end }}{{ .Labels.alertname }}
+        {{- else }}Grafana notification{{ end -}}
+      {{- end }}
+
+      {{ define "observability.slack.title" -}}
+        {{- $icon := "🔔" -}}
+        {{- $alerts := .Alerts.Firing -}}
+        {{- if eq .Status "resolved" -}}
+          {{- $icon = "🟢" -}}
+          {{- $alerts = .Alerts.Resolved -}}
+        {{- else if eq .CommonLabels.severity "critical" -}}
+          {{- $icon = "🔴" -}}
+        {{- else if eq .CommonLabels.severity "warning" -}}
+          {{- $icon = "🟠" -}}
+        {{- end -}}
+        {{- $icon }} {{ if .CommonLabels.project }}{{ .CommonLabels.project }}{{ else }}Grafana{{ end }}
+        {{- if and $alerts (eq .CommonLabels.alert_template "search") (gt (len .Alerts) 1) (not .CommonLabels.job) }} · {{ if eq .Status "resolved" }}Search is back online{{ else }}Search is unavailable{{ end }}
+        {{- else if and $alerts (or (eq (len .Alerts) 1) .CommonLabels.alertname) }} · {{ template "observability.slack.issue" (index $alerts 0) }}
+        {{- else if eq .Status "resolved" }} · Resolved{{ else }} · Notification{{ end -}}
+      {{- end }}
+
+      {{ define "observability.slack.context" -}}
+        {{- $separator := "" -}}
+        {{- if .Labels.agent_node }}Server `{{ .Labels.agent_node }}`{{ $separator = " · " }}
+        {{- else if .Labels.instance }}`{{ .Labels.instance }}`{{ $separator = " · " }}{{ end -}}
+        {{- with .Labels.magento_route }}{{ $separator }}Route `{{ . }}`{{ $separator = " · " }}{{ end -}}
+        {{- if and (eq .Labels.alert_template "latency") (eq .Status "firing") }}{{ with .Values.A }}{{ $separator }}24h p95 is {{ printf "%.2f" . }}× the weekly baseline{{ $separator = " · " }}{{ end }}{{ end -}}
+        {{- with .Labels.synthetic_journey }}{{ $separator }}Check `{{ . }}`{{ $separator = " · " }}{{ end -}}
+        {{- with .Labels.probe_source }}{{ $separator }}Probe `{{ . }}`{{ $separator = " · " }}{{ end -}}
+        {{- if and (eq .Labels.alert_template "storefront") (eq .Status "firing") }}{{ with .Values.A }}{{ $separator }}{{ printf "%.0f" . }}% failed over 2m{{ $separator = " · " }}{{ end }}{{ end -}}
+        {{- with .Labels.mountpoint }}{{ $separator }}Disk `{{ . }}`{{ $separator = " · " }}{{ end -}}
+        {{- if eq .Labels.alert_template "scrape" }}{{ with .Labels.job }}{{ $separator }}Source `{{ . }}`{{ end }}{{ end -}}
+      {{- end }}
+
+      {{ define "observability.slack" -}}
+        {{- if eq (len .Alerts) 1 -}}
+          {{- $alert := index .Alerts 0 -}}
+          {{- template "observability.slack.context" $alert -}}
+          {{- if match "^https://" $alert.GeneratorURL -}}
+            {{- if or $alert.Labels.agent_node $alert.Labels.instance $alert.Labels.magento_route $alert.Labels.synthetic_journey $alert.Labels.mountpoint $alert.Labels.probe_source (and (eq $alert.Labels.alert_template "scrape") $alert.Labels.job) }}{{ "\n" }}{{ end -}}
+            <{{ $alert.GeneratorURL }}|Open in Grafana>
+          {{- end -}}
+        {{- else if .Alerts -}}
+          {{- $shown := coll.Slice -}}
+          {{- range $alerts := coll.Slice .Alerts.Firing .Alerts.Resolved -}}
+            {{- range $alert := $alerts -}}
+              {{- if eq (len $shown) 4 }}{{ break }}{{ end -}}
+              {{- $shown = coll.Append $alert $shown -}}
+            {{- end -}}
+          {{- end -}}
+          {{- range $index, $alert := $shown -}}
+            {{- if $index }}{{ "\n" }}{{ end -}}
+            {{- if eq $alert.Status "resolved" }}🟢 Resolved{{ else if eq $alert.Labels.severity "critical" }}🔴 Active{{ else }}🟠 Active{{ end -}}
+            {{- if not $.CommonLabels.project }}{{ with $alert.Labels.project }} · {{ . }}{{ end }}{{ end -}}
+            {{- if or (not $.CommonLabels.alertname) (and (eq $alert.Labels.alert_template "search") (not $.CommonLabels.job)) }} · {{ template "observability.slack.issue" $alert }}{{ end -}}
+            {{- if or $alert.Labels.agent_node $alert.Labels.instance $alert.Labels.magento_route $alert.Labels.synthetic_journey $alert.Labels.mountpoint $alert.Labels.probe_source (and (eq $alert.Labels.alert_template "scrape") $alert.Labels.job) }} · {{ template "observability.slack.context" $alert }}{{ end -}}
+          {{- end -}}
+          {{- if gt (len .Alerts) 4 }}{{ "\n" }}{{ len .Alerts }} alerts in this group{{ end -}}
+          {{- if match "^https://" .ExternalURL }}{{ "\n" }}<{{ .ExternalURL }}|Open Grafana>{{ end -}}
+        {{- end -}}
+      {{- end }}

@@ -1,0 +1,37 @@
+{
+  "apiVersion": "v1",
+  "kind": "Service",
+  "metadata": {
+    "name": "observability-headless",
+    "namespace": "MODULENAMESPACE"
+  },
+  "spec": {
+    "selector": {
+      "app.kubernetes.io/name": "observability",
+      "observability-project": "MODULEPROJECT"
+    },
+    "ports": [
+      {
+        "name": "otlp",
+        "port": 4318,
+        "targetPort": 4318
+      },
+      {
+        "name": "zipkin",
+        "port": 9411,
+        "targetPort": 9411
+      },
+      {
+        "name": "rum",
+        "port": 8081,
+        "targetPort": 8081
+      },
+      {
+        "name": "profiles",
+        "port": 8082,
+        "targetPort": 8082
+      }
+    ],
+    "clusterIP": "None"
+  }
+}

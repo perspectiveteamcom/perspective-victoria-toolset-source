@@ -1,0 +1,7 @@
+{
+  "opentelemetry": "1.4.2",
+  "protobuf": "5.36.2",
+  "excimer": "1.2.7",
+  "excimer_commit": "23f541b9d970db0524a1b2506b4df727e5e59998",
+  "excimer_sha256": "c25ff4bbf0c5a32a506463b83096a358a37f9bcce0b97933611ac89367dcb0b4"
+}

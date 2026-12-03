@@ -1,0 +1,15 @@
+{
+  "format": 1,
+  "provider": "opentelemetry-php-distro",
+  "version": "0.7.1",
+  "source": "https://github.com/open-telemetry/opentelemetry-php-distro/releases/tag/v0.7.1",
+  "artifact": {
+    "file": "opentelemetry-php-distro_0.7.1_amd64.deb",
+    "url": "https://github.com/open-telemetry/opentelemetry-php-distro/releases/download/v0.7.1/opentelemetry-php-distro_0.7.1_amd64.deb",
+    "sha256": "595c8f57e794ddb64fe39230539db02bbf9212dd107629b19b0708026ba8af5b",
+    "content_sha256": "89db2466d78640eedd1bf586317b4b8808a25a07181ce3ef28a213f601cdde55",
+    "content_file_count": 16681,
+    "architecture": "x86_64",
+    "libc": "glibc"
+  }
+}

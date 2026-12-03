@@ -1,0 +1,265 @@
+{
+  "apiVersion": "apps/v1",
+  "kind": "StatefulSet",
+  "metadata": {
+    "name": "observability",
+    "namespace": "MODULENAMESPACE"
+  },
+  "spec": {
+    "serviceName": "observability-headless",
+    "replicas": 1,
+    "selector": {
+      "matchLabels": {
+        "app.kubernetes.io/name": "observability",
+        "observability-project": "MODULEPROJECT"
+      }
+    },
+    "template": {
+      "metadata": {
+        "labels": {
+          "app.kubernetes.io/name": "observability",
+          "observability-project": "MODULEPROJECT"
+        }
+      },
+      "spec": {
+        "automountServiceAccountToken": false,
+        "securityContext": {
+          "runAsNonRoot": true,
+          "runAsUser": 10001,
+          "runAsGroup": 10001,
+          "fsGroup": 10001
+        },
+        "containers": [
+          {
+            "name": "collector",
+            "image": "collector",
+            "env": [],
+            "volumeMounts": [
+              {
+                "name": "config",
+                "mountPath": "/config",
+                "readOnly": true
+              },
+              {
+                "name": "queue",
+                "mountPath": "/data"
+              },
+              {
+                "name": "magento-logs",
+                "mountPath": "/var/log/magento",
+                "readOnly": true
+              }
+            ],
+            "securityContext": {
+              "allowPrivilegeEscalation": false,
+              "readOnlyRootFilesystem": true,
+              "capabilities": {
+                "drop": [
+                  "ALL"
+                ]
+              }
+            },
+            "resources": {
+              "requests": {
+                "cpu": "100m",
+                "memory": "64Mi"
+              },
+              "limits": {
+                "memory": "512Mi"
+              }
+            },
+            "args": [
+              "--config=/config/collector.yaml"
+            ],
+            "readinessProbe": {
+              "httpGet": {
+                "path": "/",
+                "port": 13133
+              },
+              "initialDelaySeconds": 3
+            }
+          },
+          {
+            "name": "vmagent",
+            "image": "vmagent",
+            "env": [],
+            "volumeMounts": [
+              {
+                "name": "config",
+                "mountPath": "/config",
+                "readOnly": true
+              },
+              {
+                "name": "queue",
+                "mountPath": "/data"
+              },
+              {
+                "name": "credentials",
+                "mountPath": "/credentials",
+                "readOnly": true
+              }
+            ],
+            "securityContext": {
+              "allowPrivilegeEscalation": false,
+              "readOnlyRootFilesystem": true,
+              "capabilities": {
+                "drop": [
+                  "ALL"
+                ]
+              }
+            },
+            "resources": {
+              "requests": {
+                "cpu": "100m",
+                "memory": "64Mi"
+              },
+              "limits": {
+                "memory": "256Mi"
+              }
+            },
+            "args": [
+              "-httpListenAddr=127.0.0.1:8429",
+              "-promscrape.config=/config/scrape.yml",
+              "-remoteWrite.url=MODULEENDPOINT/prometheus/api/v1/write",
+              "-remoteWrite.bearerTokenFile=/credentials/INGEST_TOKEN",
+              "-remoteWrite.tmpDataPath=/data/metrics",
+              "-remoteWrite.maxDiskUsagePerURL=1GB",
+              "-memory.allowedBytes=128MiB"
+            ]
+          },
+          {
+            "name": "profile-gateway",
+            "image": "profile-gateway",
+            "env": [
+              {
+                "name": "GATEWAY_LISTEN_HOST",
+                "value": "0.0.0.0"
+              },
+              {
+                "name": "GATEWAY_LISTEN_PORT",
+                "value": "8082"
+              },
+              {
+                "name": "PROFILE_QUEUE_DIR",
+                "value": "/data/profiles"
+              }
+            ],
+            "volumeMounts": [
+              {
+                "name": "queue",
+                "mountPath": "/data"
+              }
+            ],
+            "securityContext": {
+              "allowPrivilegeEscalation": false,
+              "readOnlyRootFilesystem": true,
+              "capabilities": {
+                "drop": [
+                  "ALL"
+                ]
+              }
+            },
+            "resources": {
+              "requests": {
+                "cpu": "100m",
+                "memory": "64Mi"
+              },
+              "limits": {
+                "memory": "128Mi"
+              }
+            },
+            "readinessProbe": {
+              "httpGet": {
+                "path": "/healthz",
+                "port": 8082
+              },
+              "initialDelaySeconds": 3
+            }
+          },
+          {
+            "name": "rum-gateway",
+            "image": "rum-gateway",
+            "env": [
+              {
+                "name": "GATEWAY_LISTEN_HOST",
+                "value": "0.0.0.0"
+              },
+              {
+                "name": "GATEWAY_LISTEN_PORT",
+                "value": "8081"
+              },
+              {
+                "name": "PROFILE_QUEUE_DIR",
+                "value": "/data/profiles"
+              }
+            ],
+            "volumeMounts": [],
+            "securityContext": {
+              "allowPrivilegeEscalation": false,
+              "readOnlyRootFilesystem": true,
+              "capabilities": {
+                "drop": [
+                  "ALL"
+                ]
+              }
+            },
+            "resources": {
+              "requests": {
+                "cpu": "100m",
+                "memory": "64Mi"
+              },
+              "limits": {
+                "memory": "128Mi"
+              }
+            },
+            "readinessProbe": {
+              "httpGet": {
+                "path": "/healthz",
+                "port": 8081
+              },
+              "initialDelaySeconds": 3
+            }
+          }
+        ],
+        "volumes": [
+          {
+            "name": "config",
+            "configMap": {
+              "name": "observability-config"
+            }
+          },
+          {
+            "name": "credentials",
+            "secret": {
+              "secretName": "observability-write",
+              "defaultMode": 288
+            }
+          },
+          {
+            "name": "magento-logs",
+            "persistentVolumeClaim": {
+              "claimName": "MODULEPVC"
+            }
+          }
+        ]
+      }
+    },
+    "volumeClaimTemplates": [
+      {
+        "metadata": {
+          "name": "queue"
+        },
+        "spec": {
+          "accessModes": [
+            "ReadWriteOnce"
+          ],
+          "resources": {
+            "requests": {
+              "storage": "8Gi"
+            }
+          }
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+.env
+secrets/
+data/
+artifacts/
+*.log
+__pycache__/
+/projects/
+backups/
+node_modules/
+.local/
+.pytest_cache/
+.phpunit.cache/
+
+# Private archives prepared by the interactive central manager.
+/exports/
+
+# Rendered Grafana provisioning and project dashboards belong to this installation.
+/config/grafana-central/
+
+# Local project profiles.
+/config/projects/
+
+/dist/
+/.release-*/
+
+# Runtime archives can be built alongside the source checkout.
+/dist-runtime/

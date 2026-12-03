@@ -1,0 +1,8 @@
+{
+  "integration_revision": 14,
+  "ui": {
+    "version": "2.22.0",
+    "url": "https://github.com/jaegertracing/jaeger-ui/releases/download/v2.22.0/assets.tar.gz",
+    "sha256": "18d9deb8aaf19ba9a5f9709417f8ae7ca71d99937ea68140a866d9d703da3d6a"
+  }
+}

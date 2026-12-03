@@ -1,0 +1,22 @@
+[Unit]
+Description=Observability {{.Slug}} rum
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+User=observability
+Group=observability
+EnvironmentFile={{.AgentRoot}}/agent.env
+Environment=GATEWAY_LISTEN_HOST=127.0.0.1 GATEWAY_LISTEN_PORT=8081
+ExecStart={{.AgentRoot}}/gateways/rum-gateway
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=read-only
+UMask=0027
+
+[Install]
+WantedBy=multi-user.target

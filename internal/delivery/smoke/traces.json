@@ -1,0 +1,68 @@
+{
+  "resourceSpans": [
+    {
+      "resource": {
+        "attributes": [
+          {
+            "key": "service.name",
+            "value": {
+              "stringValue": "observability-smoke"
+            }
+          }
+        ]
+      },
+      "scopeSpans": [
+        {
+          "spans": [
+            {
+              "traceId": "TRACE_ID",
+              "spanId": "SPAN_ID",
+              "name": "observability smoke",
+              "kind": 2,
+              "startTimeUnixNano": "START_NANO",
+              "endTimeUnixNano": "END_NANO",
+              "attributes": [
+                {
+                  "key": "db.statement",
+                  "value": {
+                    "stringValue": "DO_NOT_EXPORT"
+                  }
+                },
+                {
+                  "key": "url.path",
+                  "value": {
+                    "stringValue": "/reset/DO_NOT_EXPORT"
+                  }
+                }
+              ],
+              "events": [
+                {
+                  "timeUnixNano": "START_NANO",
+                  "name": "exception",
+                  "attributes": [
+                    {
+                      "key": "exception.message",
+                      "value": {
+                        "stringValue": "DO_NOT_EXPORT"
+                      }
+                    },
+                    {
+                      "key": "exception.stacktrace",
+                      "value": {
+                        "stringValue": "DO_NOT_EXPORT"
+                      }
+                    }
+                  ]
+                }
+              ],
+              "status": {
+                "code": 2,
+                "message": "DO_NOT_EXPORT"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

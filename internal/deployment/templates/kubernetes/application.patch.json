@@ -1,0 +1,50 @@
+{
+  "spec": {
+    "template": {
+      "metadata": {
+        "labels": {
+          "observability-client": "MODULEPROJECT"
+        }
+      },
+      "spec": {
+        "containers": [
+          {
+            "name": "php-fpm",
+            "env": [
+              {
+                "name": "OBSERVABILITY_POD_NAME",
+                "valueFrom": {
+                  "fieldRef": {
+                    "fieldPath": "metadata.name"
+                  }
+                }
+              }
+            ],
+            "volumeMounts": [
+              {
+                "name": "observability-php",
+                "mountPath": "/usr/local/etc/php-fpm.d/zz-observability.conf",
+                "subPath": "php-fpm.conf",
+                "readOnly": true
+              }
+            ]
+          }
+        ],
+        "volumes": [
+          {
+            "name": "observability-php",
+            "configMap": {
+              "name": "observability-config",
+              "items": [
+                {
+                  "key": "php-fpm.conf",
+                  "path": "php-fpm.conf"
+                }
+              ]
+            }
+          }
+        ]
+      }
+    }
+  }
+}

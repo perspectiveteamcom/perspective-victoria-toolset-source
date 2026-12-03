@@ -1,0 +1,12 @@
+{
+  "repository": "https://github.com/open-telemetry/opentelemetry-php-distro",
+  "pull_request": "https://github.com/open-telemetry/opentelemetry-php-distro/pull/167",
+  "commit": "af8248064252028700bab95984bf4012095ad19f",
+  "released": false,
+  "base_release": "0.7.1",
+  "runtime_layout": "unscoped",
+  "files": {
+    "OpenTelemetry/Distro/InferredSpans/InferredSpans.php": "82b838e6b8142823581dcc61bc158549ef42904a41d38a058100edaf33487a85",
+    "OpenTelemetry/Distro/InstrumentationBridge.php": "57570e023f67035b2a793e4f6bc14b056916c9e151abb740c5421bd32b281363"
+  }
+}

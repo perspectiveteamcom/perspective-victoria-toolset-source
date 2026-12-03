@@ -1,0 +1,8 @@
+package fpm
+
+import "strings"
+
+var unitKeys = strings.Fields("After Before Wants Requires Requisite BindsTo PartOf RequiresMountsFor StartLimitIntervalSec StartLimitBurst")
+var serviceKeys = strings.Fields("Group SupplementaryGroups UMask WorkingDirectory PrivateTmp PrivateDevices ProtectSystem ProtectHome NoNewPrivileges ProtectKernelTunables ProtectKernelModules ProtectKernelLogs ProtectControlGroups ProtectClock ProtectHostname RestrictSUIDSGID RestrictRealtime RestrictNamespaces LockPersonality MemoryDenyWriteExecute CapabilityBoundingSet AmbientCapabilities RestrictAddressFamilies SystemCallFilter SystemCallArchitectures SystemCallErrorNumber ReadWritePaths ReadOnlyPaths InaccessiblePaths BindPaths BindReadOnlyPaths NoExecPaths ExecPaths DevicePolicy DeviceAllow Nice IOSchedulingClass IOSchedulingPriority CPUSchedulingPolicy CPUSchedulingPriority CPUAffinity NUMAPolicy NUMAMask CPUAccounting CPUWeight CPUQuota CPUQuotaPeriodSec MemoryAccounting MemoryMin MemoryLow MemoryHigh MemoryMax MemorySwapMax TasksAccounting TasksMax IOAccounting IOWeight OOMPolicy OOMScoreAdjust TimeoutStartSec TimeoutStopSec TimeoutAbortSec KillMode KillSignal SendSIGKILL FinalKillSignal Restart RestartSec RestartPreventExitStatus RestartForceExitStatus SuccessExitStatus StandardOutput StandardError SyslogIdentifier SyslogLevel LogRateLimitIntervalSec LogRateLimitBurst")
+var replacedKeys = strings.Fields("Type User ExecStart ExecReload PIDFile NotifyAccess")
+var environmentKeys = strings.Fields("Environment EnvironmentFile PassEnvironment UnsetEnvironment")

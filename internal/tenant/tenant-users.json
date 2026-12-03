@@ -1,0 +1,109 @@
+[
+  {
+    "name": "SLUG-write",
+    "bearer_token": "INGEST_TOKEN",
+    "url_map": [
+      {
+        "src_paths": [
+          "/v1/traces"
+        ],
+        "url_prefix": "http://victoriatraces:10428/insert/opentelemetry",
+        "headers": [
+          "AccountID: ACCOUNT",
+          "ProjectID: 0"
+        ]
+      },
+      {
+        "src_paths": [
+          "/v1/logs"
+        ],
+        "url_prefix": "http://victorialogs:9428/insert/opentelemetry",
+        "headers": [
+          "AccountID: ACCOUNT",
+          "ProjectID: 0",
+          "VL-Stream-Fields: service.name,deployment.environment.name,project"
+        ]
+      },
+      {
+        "src_paths": [
+          "/v1/metrics"
+        ],
+        "url_prefix": "http://vminsert:8480/insert/ACCOUNT/opentelemetry"
+      },
+      {
+        "src_paths": [
+          "/prometheus/api/v1/write"
+        ],
+        "url_prefix": "http://vminsert:8480/insert/ACCOUNT"
+      },
+      {
+        "src_paths": [
+          "/profiles/ingest"
+        ],
+        "url_prefix": "http://pyroscope:4040",
+        "drop_src_path_prefix_parts": 1,
+        "headers": [
+          "X-Scope-OrgID: ACCOUNT"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "SLUG-read",
+    "bearer_token": "READ_TOKEN",
+    "url_map": [
+      {
+        "src_paths": [
+          "/metrics/api/v1/(query|query_range|series|labels|metadata|exemplars)",
+          "/metrics/api/v1/label/[^/]+/values"
+        ],
+        "url_prefix": "http://vmselect:8481/select/ACCOUNT/prometheus",
+        "drop_src_path_prefix_parts": 1
+      },
+      {
+        "src_paths": [
+          "/logs/select/logsql/.*",
+          "/metrics/select/logsql/(stats_query|stats_query_range)"
+        ],
+        "url_prefix": "http://victorialogs:9428",
+        "drop_src_path_prefix_parts": 1,
+        "headers": [
+          "AccountID: ACCOUNT",
+          "ProjectID: 0"
+        ]
+      },
+      {
+        "src_paths": [
+          "/traces/select/jaeger/api/metadata/query"
+        ],
+        "url_prefix": "http://victoriatraces:10428/select/logsql",
+        "drop_src_path_prefix_parts": 5,
+        "headers": [
+          "AccountID: ACCOUNT",
+          "ProjectID: 0"
+        ]
+      },
+      {
+        "src_paths": [
+          "/traces/select/jaeger/.*"
+        ],
+        "url_prefix": "http://victoriatraces:10428",
+        "drop_src_path_prefix_parts": 1,
+        "headers": [
+          "AccountID: ACCOUNT",
+          "ProjectID: 0"
+        ]
+      },
+      {
+        "src_paths": [
+          "/profiles/querier.v1.QuerierService/[A-Za-z]+"
+        ],
+        "url_prefix": "http://pyroscope:4040",
+        "drop_src_path_prefix_parts": 1,
+        "headers": [
+          "X-Scope-OrgID: ACCOUNT"
+        ]
+      }
+    ]
+  }
+]

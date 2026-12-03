@@ -1,0 +1,45 @@
+{
+  "resourceLogs": [
+    {
+      "resource": {
+        "attributes": [
+          {
+            "key": "service.name",
+            "value": {
+              "stringValue": "observability-smoke"
+            }
+          }
+        ]
+      },
+      "scopeLogs": [
+        {
+          "logRecords": [
+            {
+              "timeUnixNano": "START_NANO",
+              "severityNumber": 9,
+              "body": {
+                "stringValue": "MARKER person@example.invalid password=DO_NOT_EXPORT"
+              },
+              "traceId": "TRACE_ID",
+              "spanId": "SPAN_ID",
+              "attributes": [
+                {
+                  "key": "exception.message",
+                  "value": {
+                    "stringValue": "DO_NOT_EXPORT"
+                  }
+                },
+                {
+                  "key": "exception.stacktrace",
+                  "value": {
+                    "stringValue": "DO_NOT_EXPORT"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

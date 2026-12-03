@@ -1,0 +1,12 @@
+# Recording rules and optional custom vmalert rules. Standard project alerts are in config/grafana/alerting/rules.yaml.
+groups:
+  - name: http-slo
+    rules:
+      - record: magento:http_requests:rate5m
+        expr: sum(rate(magento_http_server_duration_seconds_count[5m]))
+      - record: magento:http_error_ratio:rate5m
+        expr: '(sum(rate(magento_http_server_duration_seconds_count{http_response_status_code=~"5.."}[5m])) or vector(0)) / sum(rate(magento_http_server_duration_seconds_count[5m]))'
+      - record: magento:http_error_ratio:rate1h
+        expr: '(sum(rate(magento_http_server_duration_seconds_count{http_response_status_code=~"5.."}[1h])) or vector(0)) / sum(rate(magento_http_server_duration_seconds_count[1h]))'
+      - record: magento:http_success:ratio30d
+        expr: '1 - (sum(increase(magento_http_server_duration_seconds_count{http_response_status_code=~"5.."}[30d])) or vector(0)) / sum(increase(magento_http_server_duration_seconds_count[30d]))'

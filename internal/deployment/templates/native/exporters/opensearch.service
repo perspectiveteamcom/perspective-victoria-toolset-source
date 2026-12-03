@@ -1,0 +1,16 @@
+[Unit]
+Description=Observability exporter opensearch
+After=network-online.target
+
+[Service]
+User=observability
+Group=observability
+EnvironmentFile=-{{.AgentRoot}}/exporters/exporters.env
+ExecStart=/usr/local/bin/elasticsearch_exporter --web.listen-address=127.0.0.1:9114 --es.uri=${OPENSEARCH_URI} --es.all --es.clusterinfo.interval=5s
+Restart=on-failure
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=read-only
+
+[Install]
+WantedBy=multi-user.target

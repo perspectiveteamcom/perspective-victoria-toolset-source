@@ -1,0 +1,19 @@
+# Supply the project's existing Debian-based official PHP image, pinned by digest.
+# This is an extension layer, not a replacement Magento application image.
+ARG PHP_BASE_IMAGE
+FROM ${PHP_BASE_IMAGE}
+USER root
+RUN apt-get update && apt-get install -y --no-install-recommends $PHPIZE_DEPS ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+# BEGIN OPTIONAL OTEL
+RUN pecl install opentelemetry-@OPENTELEMETRY@ protobuf-@PROTOBUF@ \
+    && docker-php-ext-enable opentelemetry protobuf
+# END OPTIONAL OTEL
+# BEGIN OPTIONAL PROFILES
+ADD --checksum=sha256:@EXCIMER_SHA256@ https://codeload.github.com/wikimedia/php-excimer/tar.gz/@EXCIMER_COMMIT@ /tmp/excimer.tar.gz
+RUN mkdir /tmp/excimer && tar -xzf /tmp/excimer.tar.gz -C /tmp/excimer --strip-components=1 \
+    && cd /tmp/excimer && phpize && ./configure && make -j2 && make install \
+    && docker-php-ext-enable excimer && rm -rf /tmp/excimer /tmp/excimer.tar.gz
+# END OPTIONAL PROFILES
+# Restore the original runtime USER in the application's final stage if non-root.
+# Alpine/RHEL images need their own package manager, PHP build tools and ini paths.

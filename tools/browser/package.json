@@ -1,0 +1,10 @@
+{
+  "name": "perspective-magento-browser-observability",
+  "private": true,
+  "version": "0.1.0",
+  "scripts": {
+    "build": "node build.mjs"
+  },
+  "dependencies": {"web-vitals": "6.2.3"},
+  "devDependencies": {"esbuild": "0.28.2", "playwright": "1.64.0"}
+}
