@@ -16,15 +16,20 @@ import (
 )
 
 type compose struct {
-	m       *manager
-	project string
-	files   []string
+	m          *manager
+	project    string
+	files      []string
+	storefront bool
 }
 
 func (c compose) cmd(args ...string) *exec.Cmd {
 	a := []string{"docker", "compose", "--project-directory", c.m.root, "--env-file", filepath.Join(c.m.root, ".env"), "--project-name", c.project}
 	for _, file := range c.files {
 		a = append(a, "-f", file)
+	}
+	if c.storefront {
+		a = append(a, "-f", filepath.Join(c.m.root, deployment.SharedStorefrontCompose),
+			"-f", filepath.Join(c.m.root, deployment.SharedStorefrontConfig))
 	}
 	cmd := c.m.command(append(a, args...)...)
 	cmd.Env = slices.DeleteFunc(os.Environ(), func(v string) bool {
@@ -113,7 +118,42 @@ func (m *manager) prepareCompose() (compose, error) {
 		}
 		c.files = append(c.files, path)
 	}
+	c.storefront = exists(filepath.Join(m.root, deployment.SharedStorefrontCompose)) &&
+		exists(filepath.Join(m.root, deployment.SharedStorefrontConfig))
 	return c, nil
+}
+
+func (c *compose) syncStorefront() error {
+	if !exists(filepath.Join(c.m.root, deployment.SharedStorefrontCompose)) {
+		return nil
+	}
+	var bundles []string
+	for _, file := range c.files {
+		bundle := filepath.Dir(filepath.Dir(file))
+		if !exists(filepath.Join(bundle, "central/scrape-storefront.yml")) {
+			continue
+		}
+		document, err := configfile.Read(file)
+		if err != nil {
+			return err
+		}
+		services, _ := document["services"].(configfile.Object)
+		legacy := false
+		for service := range services {
+			if strings.HasPrefix(service, "storefront-vmagent-") || strings.HasPrefix(service, "storefront-probe-") {
+				legacy = true
+				break
+			}
+		}
+		if !legacy {
+			bundles = append(bundles, bundle)
+		}
+	}
+	c.storefront = len(bundles) > 0 || c.storefront
+	if !c.storefront {
+		return nil
+	}
+	return deployment.WriteSharedStorefront(c.m.root, bundles)
 }
 func (c compose) stopLegacy() error {
 	id, err := output(c.cmd("ps", "-q", "grafana"))
@@ -172,6 +212,9 @@ func (m *manager) centralSetup() error {
 	}
 	c, err := m.prepareCompose()
 	if err != nil {
+		return err
+	}
+	if err = c.syncStorefront(); err != nil {
 		return err
 	}
 	if err = run(c.cmd("config", "--quiet")); err != nil {
