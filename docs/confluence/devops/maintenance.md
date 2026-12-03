@@ -15,7 +15,7 @@ systemctl status observability-$P-collector.service
 journalctl -u observability-$P-collector.service --since '10 minutes ago'
 ```
 
-Для Docker виконайте `docker compose ps` і `docker compose logs --since 10m` у каталозі `agent/`. Для Kubernetes використайте `kubectl -n <namespace> get pods,pvc` та `logs statefulset/observability -c collector`.
+Для Docker виконайте `docker compose ps` і `docker compose logs --since 10m` у каталозі `agent/`. Для Kubernetes виконайте `kubectl -n <namespace> get pods,pvc` та `kubectl -n <namespace> logs statefulset/observability -c collector`.
 
 Перевіряйте свіжість даних, розмір і вік черг, вільний диск, перезапуски й відхилені записи. `up=1` показує доступність збирача метрик; для його служби також потрібні, наприклад, `mysql_up`, `redis_up` або `phpfpm_up`.
 
@@ -33,7 +33,7 @@ journalctl -u observability-$P-collector.service --since '10 minutes ago'
 
 ## Оновлення та вимкнення
 
-Новий комплект спочатку перевірте на тестовому середовищі. Порядок оновлення самого центру — [окрема інструкція](central-update.md). Збережіть попередню версію конфігурації, порівняйте зміни й застосуйте їх звичайним способом розгортання проєкту.
+Новий комплект спочатку перевірте на тестовому середовищі. Порядок оновлення самого центру — [окрема інструкція](central-instance/central-update.md). Збережіть попередню версію конфігурації, порівняйте зміни й застосуйте їх звичайним способом розгортання проєкту.
 
 Для аварійного вимкнення серверної інструментації задайте `OTEL_SDK_DISABLED=true`, `OTEL_PHP_AUTOLOAD_ENABLED=false`, `OBSERVABILITY_COMPAT_ENABLED=false`, `OBSERVABILITY_PROFILING_ENABLED=false` у FPM, cron та обробниках черг і перезапустіть їх. Вимкнення лише Magento-модуля не вимикає сторонні бібліотеки OpenTelemetry.
 
@@ -43,15 +43,15 @@ journalctl -u observability-$P-collector.service --since '10 minutes ago'
 
 ## Центральний сервер
 
-У всіх командах Compose використовуйте головний файл і всі встановлені проєктні файли. Перевіряйте строки зберігання й місткість: типово метрики зберігаються 30 днів, журнали 14, траси й профілі 7. Для різних строків у різних клієнтів можуть знадобитися окремі сховища.
+Перед ручними командами підготуйте `compose_args` із [повного набору Compose-файлів](central-instance/shell-manager.md#повний-набір-compose-файлів). Перевіряйте строки зберігання й місткість. Типово метрики зберігаються 30 днів, журнали 14, траси й профілі 7.
 
-`observability backup` зупиняє запущені служби вибраного Compose-проєкту, архівує дані, конфігурації й секрети, потім запускає ті самі служби. Magento та його БД до копії не входять. Передайте всі Compose-файли потрібної установлення через повторюваний `-f`. Файли мають лежати в цьому репозиторії. Наприклад, для центру з одним підключеним середовищем (`P` — як вище):
+`observability backup` зупиняє запущені служби вибраного Compose-проєкту, архівує його томи й конфігурацію, потім запускає ті самі служби. Заплануйте вікно обслуговування. Magento та його БД до копії не входять. Використовуйте всі активні файли, включно з конфігураціями спільних перевірок та правил.
 
 ```bash
-./observability backup -f compose.central.yaml -f projects/$P/central/compose.yaml
+./observability backup "${compose_args[@]}"
 ```
 
-Для збереженої локальної установлення використайте `-f .local/instance/compose.yaml`. Каталог `artifacts/` і попередні тестові звіти для копіювання не потрібні.
+Окремо збережіть у приватній копії `.local/manager/` та каталоги `.local/storefront/`, `.local/synthetic/` і `.local/project-alerts/`. Архіватор бере задані Compose-файли, але окремі налаштування майстра й змонтований `.local/synthetic/browser.json` не входять до нього автоматично. Підготовлені ресурси Jaeger можна повторно створити через майстер.
 
 Зберігайте зашифровані копії поза сервером. Перевіряйте відновлення в нові порожні томи з тими самими версіями образів і правами файлів. Копія з `complete:false` непридатна для приймання. Не розпаковуйте архів поверх працюючої БД.
 
@@ -60,7 +60,7 @@ journalctl -u observability-$P-collector.service --since '10 minutes ago'
 Конфігурацію vmauth перечитуйте сигналом із контейнера:
 
 ```bash
-docker compose exec -T vmauth /bin/sh -c 'kill -HUP 1'
+docker compose "${compose_args[@]}" exec -T vmauth /bin/sh -c 'kill -HUP 1'
 ```
 
 Використовуйте той самий набір Compose-файлів, що й для запуску центру. `docker compose kill -s SIGHUP` проходить через Docker Kill API, який може позначити контейнер як вручну зупинений і придушити автозапуск із `restart: unless-stopped`. `exec` надсилає той самий сигнал процесу без цієї зміни стану Docker.

@@ -11,7 +11,7 @@ Magento-пакети додають магазину інструментаці�
 Створіть і передайте новий комплект. На native-сервері запустіть `observability setup --prepare` з нового `agent/` та виконайте надруковані команди Composer. Для нових Magento-модулів оберіть завершення зі збіркою або активуйте їх під час штатного deployment магазину. 
 Варіант `--finish --skip-magento` підходить, коли модуль уже активний і RUM увімкнено.
 
-Після активації `Perspective_Observability` налаштування RUM доступні в **Stores → Configuration → Advanced → Observability**. Для окремого deployment увімкніть їх через `bin/magento config:set observability/browser/enabled 1`. Згоду на збір передає CMP магазину. PHP CPU потребує Excimer у робочому FPM та запущеного Profile gateway. [Перевірки магазину](project-checks.md)
+Після активації `Perspective_Observability` налаштування RUM доступні в **Stores → Configuration → Advanced → Observability**. Для окремого deployment увімкніть їх через `bin/magento config:set observability/browser/enabled 1`. Згоду на збір передає CMP магазину. PHP CPU потребує Excimer у робочому FPM та запущеного Profile gateway. [Перевірки магазину](../project-checks.md)
 
 ## Вибір адаптера за версією PHP
 

@@ -26,7 +26,7 @@
 
 `protobuf` є необов'язковим прискорювачем серіалізації для Otel 2.x. Встановлюйте й вмикайте його, якщо він входить у ваш PHP-образ; відсутність `protobuf` не спричиняє наведену нижче помилку Composer. Не копіюйте весь `php-extensions.ini` у PHP, доки не встановлені всі перелічені в ньому розширення.
 
-Якщо Composer пише `require ext-opentelemetry ^1.4 -> it is missing`, перевірте залежності Magento за [інструкцією Composer](../../docs/confluence/devops/magento-installation.md#спільний-composer-lock-файл-для-всіх-середовищ).
+Якщо Composer пише `require ext-opentelemetry ^1.4 -> it is missing`, перевірте залежності Magento за [інструкцією Composer](https://github.com/perspectiveteamcom/perspective-victoria-toolset-source/blob/main/docs/confluence/devops/project-installation/magento-installation.md#передумови).
 
 ### Native: Debian/Ubuntu, PHP 8.1+
 

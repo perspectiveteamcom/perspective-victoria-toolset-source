@@ -1,79 +1,35 @@
-# Центральний сервер
+# Встановлення центрального сервера
 
-Linux, Docker Compose, DNS-запис і TLS-сертифікат для домену входу (у прикладах `telemetry.example.com`), диск під дані та резервні копії.
+Потрібні Linux AMD64 або ARM64, Docker Compose, місце для томів і резервних копій, DNS-ім’я та TLS-сертифікат для входу телеметрії.
 
-Для установки використовуйте checkout `perspective-victoria-setup` у `/opt/victoria` і розпакуйте в нього runtime-архів для архітектури сервера за інструкцією setup-репозиторію. Самодостатній архів із типовими конфігураціями також підходить для нової установки.
+1. Клонуйте репозиторій налаштування в `/opt/victoria`, завантажте архів для архітектури сервера, перевірте `SHA256SUMS` і розпакуйте архів за [інструкцією встановлення](https://github.com/perspectiveteamcom/perspective-victoria-setup#readme).
+2. З каталогу `/opt/victoria` запустіть `./observability` і виберіть **1. Центр: початкове налаштування та запуск**. Майстер створить відсутні доступи в `.env` і `secrets/auth.yml`, підготує переглядачі й запустить центральні служби. Для служб центру зарезервовано обліковий запис VictoriaMetrics із ID `1`.
+3. У меню **Налаштувати HTTPS endpoint / конфіг Nginx** перевірте готовий проксі або підготуйте конфігурацію Nginx. URL, доступний із серверів магазинів, використовується як `endpoint` у профілях.
+4. Відкрийте Grafana через приватний доступ і перевірте посилання на Logs і Traces. Якщо використовуєте повідомлення Grafana у Slack, задайте `GRAFANA_ROOT_URL` у `.env` і повторно застосуйте налаштування центру через майстер.
 
-## Установка
+[Довідка майстра](shell-manager.md) · [Приклад параметрів .env](https://github.com/perspectiveteamcom/perspective-victoria-setup/blob/main/.env.sample)
 
-```bash
-cd /opt/victoria
-./observability init          # створює доступи у .env і secrets/auth.yml (0600)
-./observability render-central
-./observability setup-jaeger   # Jaeger UI + навігація Logs/Traces у Grafana
-docker compose -f compose.central.yaml config --quiet
-docker compose -f compose.central.yaml up -d
-```
+## Вхід HTTPS і панелі
 
-`observability init` зберігає наявні доступи при повторному запуску. [.env.sample](https://github.com/perspectiveteamcom/perspective-victoria-setup/blob/main/.env.sample) описує налаштування центру. Додавайте потрібні змінні у згенерований `/opt/victoria/.env`, зберігаючи чинні значення. Для посилань у Slack задайте `GRAFANA_ROOT_URL` як HTTPS-адресу Grafana, яку можуть відкрити одержувачі.
-Обліковий запис ID 1 зарезервований під центральні служби.
+На хості Nginx передає дозволені маршрути даних у `vmauth` на `127.0.0.1:8427`. Доступ до даних визначає токен Bearer. Grafana має окремий приватний вхід на `127.0.0.1:3000`. У прикладі конфігурації використовується домен `telemetry.example.com`. [Конфігурація Nginx](https://github.com/perspectiveteamcom/perspective-victoria-setup/blob/main/central/nginx/nginx-telemetry.conf)
 
-Альтернатива - інтерактивний майстер `./observability`: «Центр: початкове налаштування та запуск» виконує той самий ланцюжок. Деталі меню - [керування центром](shell-manager.md).
+| Призначення | Маршрути входу телеметрії |
+| --- | --- |
+| Запис OTLP | `/v1/traces`, `/v1/metrics`, `/v1/logs` |
+| Запис метрик Prometheus | `/prometheus/api/v1/write` |
+| Запити й профілі | `/metrics/api/v1/`, `/logs/select/`, `/traces/select/`, `/profiles/` |
 
-Оновлення файлів релізу впливає тільки на **нові** комплекти ( архіви під оточення ); встановлені агенти та створені архіви не змінюються.
-
-## Вхід HTTPS
-
-Всі контейнери центру публікуються тільки на loopback (`127.0.0.1`). 
-Зовнішній вхід - через Nginx на рівні хоста.
-
-Приклад конфігу з репозиторію:
+Із сервера магазину перевірте HTTPS-вхід. Замініть домен на свій.
 
 ```bash
-# central/nginx/nginx-telemetry.conf
+curl -sS -o /dev/null -w '%{http_code}\n' https://telemetry.example.com/v1/traces   # 401 без токена
+curl -sS -o /dev/null -w '%{http_code}\n' https://telemetry.example.com/metrics     # 404
 ```
 
-Конфіг проксіює на `127.0.0.1:8427` (vmauth) **тільки** маршрути даних:
+Сервери магазинів ініціюють HTTPS до центру. Спільні перевірки центру також використовують вихідний HTTPS до публічних адрес магазинів. Docker публікує адміністративні порти тільки на loopback. [Схема мережі та доступів](../../common/architecture.md#зберігання-й-доступ)
 
-```text
-/v1/traces, /v1/metrics, /v1/logs
-/prometheus/api/v1/write
-/metrics/api/v1/, /logs/select/, /traces/select/, /profiles/
-```
+## Підключення магазинів
 
-Усе інше - `404`. Службові `/metrics`, `/flags`, `/debug/*` vmauth назовні не виставляються;
+Через майстер підготуйте й підключіть комплект для кожного середовища. Майстер реєструє спільні перевірки й правила, встановлює панелі Grafana та експортує архів із файлами для VPS. Для stage і production використовуйте окремі slug і облікові записи. [Інструкція з підключення магазину](../project-installation/project-installation.md)
 
-Перевірка після установки (з зовнішньої машини):
-
-```bash
-curl -s -o /dev/null -w '%{http_code}\n' https://telemetry.example.com/v1/traces   # 401 без токена
-curl -s -o /dev/null -w '%{http_code}\n' https://telemetry.example.com/metrics       # 404
-```
-
-Авторизація даних - Bearer-токен у `Authorization`; vmauth роутить запит у сховище за токеном (кожен агент пише лише у свій обліковий запис). 
-`endpoint` у YAML проєкту - адреса цього входу;
-
-## Порти
-
-| На сервері центру | Адреса | Доступ |
-| --- | --- | --- |
-| HTTPS-вхід | `443` (хостовий Nginx → `127.0.0.1:8427`) | Публічний, тільки маршрути даних |
-| Grafana | `127.0.0.1:3000` | Приватний; доступ - VPN/basic |
-| Alertmanager | `127.0.0.1:9093` | Приватний |
-| Сховища (vmstorage/vmselect/vminsert, VictoriaLogs, Jaeger) | без публікації, docker-мережа | Приватні |
-
-| На сервері магазину | Адреса | Доступ |
-| --- | --- | --- |
-| Collector (OTLP) | `127.0.0.1:4318`, для Compat версії ( php <8.0) ще Zipkin `9411` | Приватний |
-| RUM gateway / Profile gateway | `127.0.0.1:8081` / `8082` | Приватні |
-
-Центру потрібен тільки вихідний TCP 443 від агентів; вхідного доступу до MySQL/Redis/PHP магазину немає.
-
-## Після установки
-
-1. У `config/alertmanager.yml` замінюємо тестовий приймач на робочий канал сповіщень.
-2. Опціонально можна налаштувати резервні копії
-
-## Реєстрація середовища
-
-Далі - [проєктна інструкція](project-installation.md): комплект генерується майстром (`./observability --project <slug>`) або [ручними командами](project-central-manual.md). Slug - 2–48 латинських малих літер/цифр/дефісів, з літери; обліковий запис - вільний числовий ID (1 зайнятий центром). Stage і production - окремі slug та облікові записи.
+Alertmanager за типової конфігурації використовує локальний приймач `alert-sink`. Маршрути реальних сповіщень і резервні копії налаштуйте окремо. [Маршрути сповіщень](../../common/customization.md#маршрути-сповіщень) · [Резервне копіювання](../maintenance.md#центральний-сервер)

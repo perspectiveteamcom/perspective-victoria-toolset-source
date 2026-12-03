@@ -2,7 +2,7 @@
 
 Інструкція для нативної (systemd) установки. На сервері може бути кілька магазинів — прибираємо тільки один, решту не чіпаємо.
 
-Спочатку виконайте крок 1 — звіт сам підготує змінні для всіх команд цієї інструкції.
+Почніть зі звіту, який підготує змінні для команд цієї інструкції. Видалення агентів з VPS не прибирає центральні перевірки, правила чи доступи середовища. Повідомте адміністратора центру, якщо середовище також потрібно зняти з моніторингу.
 
 ## 1. Отримайте звіт
 
@@ -12,14 +12,14 @@
 sudo /opt/observability/shop-stage/observability-agent uninstall-plan
 ```
 
-Перший розділ звіту — «Змінні для команд інструкції». Скопіюйте його рядки у термінал:
+Перший розділ звіту — «Змінні для команд інструкції». Перенесіть фактичні значення з вашого звіту. Якщо `CONSUMERS` або `UNITS` містять кілька назв через пробіл, візьміть усе значення в лапки:
 
 ```bash
 PROJECT=shop-stage
 AGENT=/opt/observability/shop-stage
 DEPLOY=deploy
-CONSUMERS=shop-consumer.service shop-cron.service
-UNITS=observability-shop-stage-collector.service observability-shop-stage-vmagent.service …
+CONSUMERS="shop-consumer.service shop-cron.service"
+UNITS="observability-shop-stage-collector.service observability-shop-stage-vmagent.service"
 NGINX_VHOST=/etc/nginx/sites-enabled/shop-stage
 NGINX_MAIN=/etc/nginx/nginx.conf
 ```

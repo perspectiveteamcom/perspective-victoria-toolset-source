@@ -1,6 +1,6 @@
 # Ручне встановлення
 
-Ручне виконання всіх дій `agent/observability-agent setup` на сервері проєкту. Центральний стек ([встановлений окремо](central-installation.md)) використовується лише для генерації комплекту; сам `./observability-agent setup` не застосовується.
+Підготуйте й підключіть комплект у [центрі](../central-instance/central-installation.md). На сервері магазину використайте ручні кроки нижче, якщо встановлюєте агентів без `observability-agent setup`.
 
 Один раз задайте змінні — далі команди копіюються як є:
 
@@ -18,28 +18,34 @@ DEPLOY=deploy                           # користувач Magento
 
 ## 1. Центральний сервер
 
-Комплект генерується майстром або командою:
-
-```bash
-cd /opt/victoria && ./observability --project $PROJECT
-```
-
-Меню: «Створити середовище проєкту» → «Зберегти й підготувати комплект». Деталі — [керування центром](shell-manager.md) і [ручна підготовка на центрі](project-central-manual.md).
-
-## 2. Розміщення комплекту
+Майстер створює профіль, готує комплект і пропонує підключити його до центрального стека. Для ручної генерації збережіть параметри в `config/projects/$PROJECT.yaml` за [прикладом профілю](https://github.com/perspectiveteamcom/perspective-victoria-setup/blob/main/examples/project.yaml). Для native або Hypernode підготуйте бінарники на архітектуру магазину, якщо їх ще немає:
 
 ```bash
 cd /opt/victoria
-umask 077
-tar -czf /tmp/$PROJECT.tar.gz -C projects/$PROJECT agent
-scp /tmp/$PROJECT.tar.gz deploy@shop-server:
+./observability package-native-binaries ".local/build/linux-amd64" --architecture amd64 --pull
 ```
+
+Запишіть у профіль `binaries: ../../.local/build/linux-amd64`. Для ARM64 підставте `arm64` у команді та шляху. Для серверних exporter, що постачаються в native-комплекті, додайте `--with-exporters` під час підготовки бінарників.
+
+Зареєструйте лише нове середовище. Підставте вільний ID облікового запису замість `42`. Для зареєстрованого середовища одразу виконайте генерацію:
+
+```bash
+./observability tenant-auth "$PROJECT" --account 42
+./observability render-project "$PROJECT" --config "config/projects/$PROJECT.yaml"
+```
+
+Залиште типовий шлях `projects/$PROJECT` для нового комплекту або готуйте оновлення в майстрі, щоб він запам’ятав новий шлях. Відкрийте `./observability --project "$PROJECT"`, підключіть останній комплект і створіть архів для магазину. Майстер оновить Grafana та спільні перевірки й правила, а також запише архів і його `.sha256` в `exports/`. [Меню центрального майстра](../central-instance/shell-manager.md)
+
+## 2. Розміщення комплекту
+
+Передайте архів і його `.sha256` на сервер магазину через SSH або SFTP. У прикладі замініть ім’я архіву на те, яке показав майстер.
 
 На сервері магазину:
 
 ```bash
 umask 077
-tar -xzf $PROJECT.tar.gz                    # отримали agent/
+ARCHIVE=shop-stage-XXXXXXXX.tar.gz
+sha256sum -c "$ARCHIVE.sha256" && tar -xzf "$ARCHIVE"
 sudo install -d -m 0755 -o root -g root /opt/observability
 sudo install -d -m 0700 -o "$(id -u)" -g "$(id -g)" $AGENT
 cp -a agent/. $AGENT/
@@ -188,7 +194,7 @@ prometheus.tcp.port = 15692
 ```
 
 3. Перезапустіть брокер (AMQP-клієнти перепідключаться).
-4. Додайте `127.0.0.1:15692` у scrape jobs ([метрики служб](customization.md#метрики-служб)).
+4. Додайте `127.0.0.1:15692` у scrape jobs ([метрики служб](../../common/customization.md#метрики-служб)).
 
 ### 3.9. Magento
 
@@ -213,7 +219,7 @@ sudo -u $DEPLOY $AGENT/run-with-telemetry /usr/bin/php$PHPV -r 'echo getenv("OTE
 
 Порти не конфліктують: `ss -ltnp | grep -E '4318|8429|8081|8082|8888'`.
 
-Після запуску пройдіть [перевірки підключення](project-checks.md).
+Після запуску пройдіть [перевірки підключення](../project-checks.md).
 
 ## 5. Запуск агентів у контейнерах
 

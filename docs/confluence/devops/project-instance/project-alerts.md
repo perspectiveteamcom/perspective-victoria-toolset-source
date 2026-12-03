@@ -80,16 +80,19 @@ cd /opt/victoria
 git pull --ff-only
 # Встановіть відповідний runtime-архів за інструкцією setup-репозиторію.
 ./observability alerts --active --restart
-docker compose -f compose.central.yaml restart vmalert
 ```
 
-На Linux arm64 використовуйте `./observability`. Команда читає активний список центрального Compose та оновлює правила всіх комплектів у ньому. `--restart` один раз перезапускає Grafana після запису provisioning. Для поетапної перевірки спочатку запустіть `./observability alerts --bundle projects/shop-stage`. Додайте `--install` для встановлення одного проєкту, після чого перезавантажте provisioning через Grafana Admin API або перезапустіть Grafana.
+Команда `alerts --active` читає активний список центрального Compose та оновлює правила всіх комплектів у ньому. `--restart` один раз перезапускає Grafana після запису provisioning. Для поетапної перевірки спочатку запустіть `./observability alerts --bundle projects/shop-stage`. Додайте `--install` для встановлення одного проєкту, після чого перезавантажте provisioning через Grafana Admin API або перезапустіть Grafana.
 
 У **Alerting → Alert rules** перевірте папки активних проєктів у розділі **Grafana-managed**, стан `http5xx` та маршрути для 403 і відсутніх результатів. Оновлення вимикає **Manage alerts via Alerting UI** для проєктних Metrics та Service health datasource. Grafana далі використовує їх для запитів у правилах, панелях та Explore.
 
 Для `cron` у Grafana Explore перевірте `magento_cron_sql_heartbeat_seconds` і `magento_cron_sql_observed_seconds`. Якщо heartbeat ніколи не надходив, увімкніть підтримку Magento heartbeat та SQL collector на потрібному хості. Правила браузера використовують `central/synthetic.json` зі встановленого комплекту. Поточні шлюзи профілів використовують відомі ліміти, а новий шлюз експортує власні ліміти через метрики.
 
 Для порогів, заданих ціллю, додайте `objective` в окремий проєктний override. `slo-burn` приймає частку цільової доступності, наприклад `0.999`. `cron`, `profile-delay` і `disk-exhaustion` приймають відповідний інтервал у секундах. Перевизначення `notification` приймає `incident`, `monitoring` або `owner`.
+
+## Власні правила проєктів
+
+Правила з `projects/<bundle>/central/alerts.yml` обчислює спільний `project-vmalert`. Майстер підключає їх під час активації комплекту й обмежує запити його обліковим записом VictoriaMetrics. Для ручного застосування перегляньте [перевірку та оновлення правил](../../common/customization.md#алерти-та-recording-rules). Маршрути цих сповіщень задає Alertmanager.
 
 ## Правила самого центру
 

@@ -103,4 +103,4 @@ docker compose --profile infrastructure --profile mysql up -d
 
 ## 6. Перевірка
 
-Відкрийте сторінку магазину, яку обробляє PHP, і пройдіть [перевірки підключення](project-checks.md). Composer-пакети Magento встановлюйте за [інструкцією Magento-пакетів](magento-installation.md); PHP/Composer-команди виконуйте всередині контейнера застосунку.
+Відкрийте сторінку магазину, яку обробляє PHP, і пройдіть [перевірки підключення](../project-checks.md). Composer-пакети Magento встановлюйте за [інструкцією Magento-пакетів](magento-installation.md); PHP/Composer-команди виконуйте всередині контейнера застосунку.

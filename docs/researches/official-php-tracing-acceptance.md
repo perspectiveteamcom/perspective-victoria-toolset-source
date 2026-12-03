@@ -15,7 +15,7 @@ Distro использовали общий контекст. Для CLI уста
 `OTEL_PHP_DISABLED_INSTRUMENTATIONS=magento2`. Одного первого флага недостаточно
 для безопасного Composer autoload этого Magento-пакета без расширения.
 
-Команды проверки и staging приведены в [инструкции по установке](../confluence/devops/project-shell-manager.md).
+Команды проверки и staging приведены в [инструкции по установке](../confluence/devops/project-instance/project-shell-manager.md).
 
 Официальные источники: [Distro 0.7.1](https://github.com/open-telemetry/opentelemetry-php-distro/releases/tag/v0.7.1),
 [настройки этого тега](https://github.com/open-telemetry/opentelemetry-php-distro/blob/v0.7.1/docs/reference/configuration.md),

@@ -1,5 +1,7 @@
 # Hypernode observability integration
 
+> Historical feasibility report. Follow the [Hypernode operator guide](../confluence/devops/hypernode-setup.md) for installation and lifecycle commands.
+
 The current Victoria stack can ingest telemetry from a Hypernode project through its existing tenant HTTPS routes. The Collector, vmagent, exporters, and project gateways can run as unprivileged Linux processes. Hypernode documents Supervisor for app-user daemons and a setting to enable the PHP OpenTelemetry extension. A Hypernode bundle would need to handle Supervisor, writable paths, managed PHP-FPM configuration, and the signal sources available to `app` on each node. Full coverage depends on those source permissions and extension support. [Hypernode Supervisor](https://docs.hypernode.com/hypernode-platform/tools/how-to-use-supervisor.html) · [Hypernode platform settings](https://docs.hypernode.com/hypernode-platform/tools/how-to-use-the-hypernode-systemctl-cli-tool.html)
 
 ## Existing components and required changes

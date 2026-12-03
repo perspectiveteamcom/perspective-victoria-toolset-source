@@ -1,109 +1,143 @@
-# Архітектура та розміщення служб
+# Архітектура Perspective Victoria
 
-- Один центральний сервер обслуговує багато магазинів. 
-- У центрі — сховища, Grafana, алерти, синтетичні перевірки. 
-- На сервері магазину — агенти: читають локальні журнали й метрики, приймають телеметрію від PHP і браузера, передають її в центр по HTTPS. 
-- Процеси, шляхи, порти та буфери сервера магазину описано в [окремому довіднику](project-server.md).
-- Генератор ( observability бінарник ) розділяє комплект середовища на `projects/<slug>/central/` (залишається в центрі) і `projects/<slug>/agent/` (архів передається на сервер магазину). 
-- Magento-пакети команда магазину [встановлює вручну через Composer](magento-installation.md).
+Один центральний стек зберігає телеметрію магазинів, надає доступ через Grafana й виконує зовнішні перевірки. Агенти на серверах магазинів збирають локальні дані й передають їх у центр. Кожне середовище, наприклад stage чи production, має власний ідентифікатор проєкту, обліковий запис у сховищі та доступи.
 
-## Потоки даних
+## Телеметрія зі сторони магазину
 
 ```mermaid
-flowchart LR
-    Browser[Браузер покупця]
-    Operator[Інженер]
-    subgraph Shop[Сервер проєкту]
-        PHP[Magento: FPM, cron, consumers]
-        Logs[Файли журналів]
-        Web[Nginx магазину]
-        RUM[RUM gateway]
-        Profile[Profile gateway]
-        Collector[Collector + дискова черга]
-        Exporters[Експортери]
-        Agent[vmagent + дискова черга]
+flowchart TB
+    Customer["Браузер покупця"]
+    Operator["Інженер"]
+
+    subgraph Shop["Сервер магазину"]
+        Web["Публічний вебвхід магазину"]
+        PHP["Magento · FPM, cron, consumers"]
+        LogFiles["Журнали Magento"]
+        Exporters["Локальні джерела метрик та експортери"]
+        Rum["RUM gateway"]
+        Profile["Profile gateway"]
+        Collector["OpenTelemetry Collector"]
+        Agent["vmagent"]
+        Web -->|RUM| Rum --> Collector
         PHP -->|OTLP або Zipkin| Collector
-        Logs --> Collector
-        PHP -->|CPU профілі Excimer| Profile
-        Web --> RUM --> Collector
+        LogFiles --> Collector
         Exporters -->|scrape| Agent
+        PHP -->|Профілі Excimer| Profile
     end
-    subgraph Central[Центральний сервер]
-        TLS[HTTPS proxy]
-        Auth[vmauth]
-        Insert[vminsert] --> Storage[vmstorage]
-        Select[vmselect] --> Storage
-        VLogs[VictoriaLogs]
-        VTraces[VictoriaTraces]
-        Pyroscope[Pyroscope]
-        Grafana[Grafana]
-        Alerts[vmalert] --> AM[Alertmanager] --> Sink[alert-sink]
-        Synthetic[Синтетичний браузер] --> SC[synthetic Collector]
+
+    subgraph Center["Центральний сервер"]
+        TLS["HTTPS-проксі на хості"]
+        Auth["vmauth · перевірка токена й маршрутизація"]
+        DashboardProxy["Nginx · grafana"]
+        Grafana["grafana-server"]
+        Insert["vminsert"]
+        Storage["vmstorage"]
+        Select["vmselect"]
+        VL["VictoriaLogs"]
+        VT["VictoriaTraces"]
+        Pyro["Pyroscope"]
         TLS --> Auth
-        Auth --> Insert
-        Auth --> Select
-        Auth --> VLogs
-        Auth --> VTraces
-        Auth --> Pyroscope
-        Grafana -->|читання| Auth
-        Alerts -->|запити метрик| Auth
-        SC -->|запис| Auth
+        DashboardProxy --> Grafana
+        Grafana -->|Читання через datasource| Auth
+        Auth -->|Запис метрик| Insert --> Storage
+        Auth -->|Запити метрик| Select --> Storage
+        Auth -->|Журнали| VL
+        Auth -->|Траси| VT
+        Auth -->|CPU-профілі| Pyro
     end
-    Browser -->|HTTPS /__observability/rum| Web
-    Collector -->|HTTPS, токен запису| TLS
-    Agent -->|HTTPS remote write, токен запису| TLS
-    Profile -->|HTTPS, токен запису| TLS
-    Operator -->|VPN або захищений proxy| Grafana
-    Synthetic -->|HTTPS перевірки сторінок| Web
+
+    Customer -->|HTTPS /__observability/rum| Web
+    Collector -->|HTTPS · OTLP| TLS
+    Agent -->|HTTPS · remote write| TLS
+    Profile -->|HTTPS · профілі| TLS
+    Operator -->|Приватний доступ| DashboardProxy
 ```
 
-Центральний `vmagent` окремо збирає метрики самих центральних служб і хоста в зарезервований tenant `1`, відокремлений від даних магазинів.
+Агенти ініціюють HTTPS-з’єднання з центром і використовують токен запису свого середовища. Grafana читає дані через `vmauth` з токеном відповідного джерела. Метрики зберігаються у VictoriaMetrics, де `vminsert`, `vmstorage` і `vmselect` є трьома ролями одного кластера. VictoriaLogs і VictoriaTraces у цьому стеку працюють як окремі одновузлові служби.
 
-## Центральний сервер: спільні служби
+Склад агентів залежить від увімкнених функцій і способу встановлення. Налаштування системних служб, локальних портів і черг описано в [довідці сервера проєкту](../devops/project-instance/project-server.md). Magento-пакети встановлює команда магазину [через Composer](../devops/project-installation/magento-installation.md).
 
-| Служба | Призначення | Стан |
+## Спільні перевірки, метрики центру й алерти
+
+```mermaid
+flowchart TB
+    Shop["Публічні HTTPS-адреси магазинів"]
+
+    subgraph Checks["Перевірки, що виконуються в центрі"]
+        Probe["storefront-probe · Blackbox Exporter"]
+        ProbeAgent["storefront-vmagent"]
+        Browser["synthetic · Chromium"]
+        BrowserCollector["synthetic-collector · OTLP"]
+        ProbeAgent -->|scrape /probe| Probe
+        Browser -->|Результати сценаріїв| BrowserCollector
+    end
+
+    subgraph Backend["Маршрути запису й запитів"]
+        Auth["vmauth"]
+        Insert["vminsert"]
+        Select["vmselect"]
+        Storage["vmstorage"]
+        Logs["VictoriaLogs"]
+        Auth -->|Метрики| Insert --> Storage
+        Auth -->|Журнали| Logs
+        Select --> Storage
+    end
+
+    subgraph Alerts["Спостереження за центром і обчислення правил"]
+        Host["node-exporter і метрики центральних служб"]
+        OpsAgent["vmagent"]
+        OpsRules["vmalert · правила центру"]
+        ProjectRules["project-vmalert · правила проєктів"]
+        Grafana["Grafana Alerting"]
+        AM["Alertmanager"]
+        Sink["alert-sink"]
+        Contacts["Контактні точки Grafana"]
+        Host -->|scrape| OpsAgent
+        OpsRules -->|Сповіщення| AM --> Sink
+        ProjectRules -->|Сповіщення| AM
+        Grafana --> Contacts
+    end
+
+    Probe -->|HTTP-перевірки| Shop
+    Browser -->|Браузерні сценарії| Shop
+    ProbeAgent -->|Метрики · ID облікового запису| Insert
+    BrowserCollector -->|OTLP · токен запису проєкту| Auth
+    OpsAgent -->|Метрики · обліковий запис 1| Insert
+    OpsRules -->|Запити · обліковий запис 1| Select
+    ProjectRules -->|Запити · обліковий запис проєкту| Select
+    OpsRules -->|Recording rules| Insert
+    ProjectRules -->|Recording rules| Insert
+    Grafana -->|Читання через datasource| Auth
+```
+
+Один Blackbox Exporter виконує HTTP-перевірки всіх підключених магазинів. Спільний `storefront-vmagent` збирає їх і передає в `vminsert` з ідентифікаторами облікових записів із центрального реєстру. Chromium відкриває окремий контекст для кожного сценарію. Collector зберігає окремі маршрути експорту та черги проєктів, щоб записувати їхні метрики й журнали з відповідними токенами.
+
+`project-vmalert` обчислює власні правила з `central/alerts.yml` у межах облікового запису кожного проєкту. Стандартні правила проєктів обчислює Grafana Alerting. Її контактні точки налаштовують окремо від центрального Alertmanager. За типової конфігурації Alertmanager передає сповіщення в локальний `alert-sink`.
+
+## Що робить майстер
+
+1. Читає профіль середовища з `config/projects/<slug>.yaml` і використовує його облікові дані з `secrets/tenants/`.
+2. Генерує комплект у `projects/<bundle>/`. `central/` містить конфігурацію перевірок, правил і Grafana. `agent/` містить файли для сервера магазину.
+3. Під час підключення реєструє активний комплект, оновлює спільні перевірки й правила та встановлює джерела даних і панелі **Overview** та **Frontend**. Нове середовище не створює окремих контейнерів для цих перевірок і правил.
+4. Експортує `agent/` з доступом на запис для команди магазину. Центральні конфігурації й доступи на читання залишаються в центрі.
+
+Повторна генерація може створити каталог із часовою позначкою. Активний комплект визначає збережений список Compose, а не назва чи дата каталогу. Згенеровані Compose-файли для спільних служб лежать у `.local/storefront/`, `.local/synthetic/` та `.local/project-alerts/`. [Як майстер зберігає конфігурацію](../devops/central-instance/shell-manager.md#що-зберігає-майстер)
+
+## Зберігання й доступ
+
+| Дані | Типовий строк | Том Compose |
 | --- | --- | --- |
-| `vmauth` | Перевіряє токен, підставляє tenant | `secrets/auth.yml`; стану не тримає |
-| `vminsert` → `vmstorage` ← `vmselect` | Приймання, зберігання (30 днів) і запити метрик | Volume `metrics` |
-| `victorialogs` | Журнали, LogsQL (14 днів) | Volume `logs` |
-| `victoriatraces` | Траси OTLP, API для Jaeger UI (7 днів) | Volume `traces` |
-| `pyroscope` | CPU-профілі PHP (7 днів) | Volumes `profiles*` |
-| `grafana` + `grafana-server` | Nginx-вхід (`127.0.0.1:3000`) і власне Grafana; вбудовують Jaeger UI та VictoriaLogs UI через datasource proxy | Volume `grafana` |
-| `vmagent` + `node-exporter` | Метрики центральних служб і хоста в tenant `1`, кожні 15 с | Черга `metrics-queue` |
-| `vmalert` | Правила `config/central-alerts.yml`, кожні 30 с | Пише recording rules у tenant `1` |
-| `alertmanager` → `alert-sink` | Групування, silence, доставка; типовий receiver — локальний `alert-sink` на `127.0.0.1:9094` | Volume `alerts` |
+| Метрики VictoriaMetrics | 30 днів | `metrics` |
+| Журнали VictoriaLogs | 14 днів | `logs` |
+| Траси VictoriaTraces | 7 днів | `traces` |
+| Профілі Pyroscope | 7 днів | `profiles`, `profiles-compactor`, `profiles-metastore` |
 
-HTTPS proxy на вході центру встановлюється окремо від Compose (приклад — `central/nginx/nginx-telemetry.conf`): завершує TLS, пропускає тільки маршрути даних, блокує службові шляхи. 
-Туди ж - Grafana ( але бажано через VPN/basic ).
-Робочий канал сповіщень (email, Slack) адміністратор додає в `alertmanager` окремо; без нього зовнішніх повідомлень немає.
+Окремі томи зберігають стан Grafana й Alertmanager, чергу центрального `vmagent` та черги синтетичного Collector. Порядок копіювання наведено в [інструкції з експлуатації](../devops/maintenance.md#центральний-сервер).
 
-## Центральний сервер: спільні перевірки й правила проєктів
+- Хостовий HTTPS-проксі приймає запити на `443` і передає дозволені маршрути даних у `vmauth`. Вхід до Grafana окремий і зазвичай доступний через VPN, SSH-тунель або захищений проксі.
+- Docker публікує на loopback Grafana (`3000`), `vmauth` (`8427`), Alertmanager (`9093`) та `alert-sink` (`9094`). Сховища й спільні проєктні служби працюють у внутрішній мережі Compose.
+- Центр звертається до публічних HTTPS-адрес магазинів для HTTP- і браузерних перевірок. Приватні MySQL, Redis і PHP-FPM опитують агенти на сервері магазину.
+- Tenant у сховищі визначає, до чиїх даних має доступ токен. У Grafana доступ визначають права користувачів і джерел даних. Папка та фільтри панелі самі по собі не обмежують доступ.
+- Типова вибірка кореневих трас становить 10%. Collector відфільтровує налаштовані чутливі атрибути. Вміст довільних рядків журналу залежить від самого застосунку.
 
-Під час підключення середовища майстер читає конфігурацію з його комплекту й додає цілі та правила до спільних служб. Проєкти зберігають окремі облікові записи VictoriaMetrics.
-
-| Служба | Призначення |
-| --- | --- |
-| `storefront-probe` і `storefront-vmagent` | HTTP-перевірки магазинів і запис метрик у відповідні облікові записи |
-| `synthetic` і `synthetic-collector` | Chromium виконує сценарії в окремому контексті для кожного магазину. Collector передає метрики й журнали до відповідного облікового запису |
-| `project-vmalert` | Правила з `central/alerts.yml` виконуються в межах облікового запису свого проєкту. Сповіщення надходять у спільний Alertmanager |
-| Grafana | Джерела даних і панелі Overview та Frontend додаються до папки відповідного середовища |
-
-## Мережа та доступи
-
-- Єдиний вхідний порт — `443` HTTPS центру; 
-- API перевіряє Bearer-токен на всіх запитах. Сервер проєкту ініціює вихідні HTTPS до центру; 
-- для synthetic-перевірок ( шось типу автотестів ) центру потрібен вихідний HTTPS до магазину. 
-- Центр не потребує SSH-доступу до магазинів і не опитує їхні приватні DB/Redis/FPM endpoints. 
-- Опубліковані на хості лише loopback-порти: Grafana `3000`, vmauth `8427`, Alertmanager `9093`, alert-sink `9094`; 
-- сховища і інші сервіси залишаються у внутрішній Docker-мережі.
-
-Кожне середовище має tenant ID і пару токенів запису/читання; tenant підставля `vmauth`. Розділення tenant не замінює права користувачів Grafana: перед зовнішнім доступом налаштуйте окремі організації та дозволені datasources — назви папок дані не ізолюють.
-
-## Межі збору
-
-- Типова вибірка трас — 10% кореневих; `Sampled slow operations` і span metrics описують лише записані спани. 
-- Collector видаляє SQL-текст, повні URL і чутливі атрибути; 
-- при цьому маскування довільного тексту журналів не гарантує видалення всіх персональних даних. 
-- (?)Після втрати хоста сховища не відновлюються без [резервної копії](maintenance.md).
-
-Порядок розгортання: [центральний сервер](central-installation.md) (оновлення — [central-update.md](central-update.md)), [підключення проєкту](project-installation.md), [перевірка даних](project-checks.md), робота у Grafana описана в однойменному розділі.
+[Центральне встановлення](../devops/central-instance/central-installation.md) · [Підключення магазину](../devops/project-installation/project-installation.md) · [Перевірка даних](../devops/project-checks.md) · [Робота з Grafana](grafana.md)

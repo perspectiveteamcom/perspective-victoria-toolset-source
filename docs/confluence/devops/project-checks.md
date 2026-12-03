@@ -2,7 +2,7 @@
 
 Виконайте ці кроки на тестовому середовищі до робочого запуску. Запущений контейнер або успішна компіляція PHP не доводять сумісність магазину.
 
-Зберіть утиліту командою `go -C project/agent/host build -o observability-agent .`. Діагностику трас без зміни служб надають `observability-agent trace-diagnostics --project SLUG` (налаштування й приріст лічильників) та `observability-agent trace-audit INPUT [--against FILE]` (перевірка ідентифікаторів і батьківських зв'язків для OTLP/Jaeger).
+Для діагностики використовуйте `observability-agent` із комплекту магазину. Діагностику трас без зміни служб надають `observability-agent trace-diagnostics --project SLUG` (налаштування й приріст лічильників) та `observability-agent trace-audit INPUT [--against FILE]` (перевірка ідентифікаторів і батьківських зв'язків для OTLP/Jaeger).
 
 1. Перевірте сторінку товару, категорію, кошик і оформлення замовлення. Порівняйте результат із вимкненим модулем.
 2. Перевірте REST з відповідями 200, 401 і 404 та GraphQL. JSON має залишатися валідним, без попереджень PHP перед відповіддю.
@@ -47,19 +47,25 @@ Trace search бере максимум п’ять traces. Звіт не вид�
 
 Якщо майстер згенерував bundle із суфіксом часу, передайте його фактичний `deployment.json`; інтерактивний пункт знаходить останній bundle сам. Exit code `0` означає, що очікувані канали спостерігалися; `1` — неповний результат; `2` — помилку параметрів або API. Звіт не виводить токени, тіла журналів чи URL сторінок. Для remote read backend потрібен HTTPS; приватний HTTP дозволяється лише явним `--allow-http` у ручній команді. Сертифікати перевіряються, HTTP redirects не виконуються.
 
+## Центральні перевірки магазину
+
+У Grafana відкрийте джерело метрик цього середовища й перевірте `probe_success{job="observability-storefront",project="shop-stage"}` та мітку `instance` для кожної URL-цілі. Для браузерних сценаріїв зіставте час останнього запуску `synthetic_browser_last_run_seconds` і результат `synthetic_browser_success`. Підставте свій slug.
+
+Для HTTP 401/403 звірте правила доступу до публічної URL і, за потреби, [Basic Auth браузерного сценарію](../common/customization.md#браузерні-синтетичні-перевірки). За відсутності свіжих вимірювань перевірте статус і журнали спільних служб через [центральний майстер](central-instance/shell-manager.md#статус-і-журнали). Вимірювання HTTP і Chromium надходять окремо від телеметрії з VPS.
+
 ## Якщо майстер повідомив про невдале завершення
 
 `Upgrade completed successfully` стосується команди Magento, а не всього проходу майстра. Після наступної помилки конфігурації FPM/Nginx/consumers могли бути відновлені. Перевірте рядок `завершено` через `sudo <agent_root>/observability-agent setup --check`. Якщо там `no`, усуньте показану причину й повторіть «Завершити після Composer». Новий майстер перевіряє cron до maintenance й оновлення Magento; для зовнішнього планувальника оберіть відповідний пункт. Власний maintenance невдалого проходу він зніме після успішного повтору.
 
 ## Якщо панель показує недоступну службу
 
-Спочатку виконайте `./observability-agent setup --check`. `mysql_up=0` означає, що exporter не зібрав дані з БД; перевірте [користувача MySQL](mysql-monitoring.md) та журнал `observability-<project>-mysql.service`. `up{job="mysql"}=1` підтверджує лише доступність самого exporter.
+Спочатку виконайте `./observability-agent setup --check`. `mysql_up=0` означає, що exporter не зібрав дані з БД; перевірте [користувача MySQL](project-instance/mysql-monitoring.md) та журнал `observability-<project>-mysql.service`. `up{job="mysql"}=1` підтверджує лише доступність самого exporter.
 
 Перевірка Varnish у цьому комплекті — TCP probe конкретної адреси. На сервері магазину перегляньте `sudo ss -ltnp` і знайдіть listener **процесу varnishd**. Порівняйте його з `address_varnish`, обраним у майстрі. Порт може відрізнятися від прикладного `6081`; порт Nginx не підходить як заміна перевірки Varnish. Введіть фактичну адресу під час підготовки агентів. Значення `probe_success=0` не є доказом зупинки процесу Varnish.
 
 Для FPM потрібні одночасно відповідь exporter HTTP 200 та `phpfpm_up=1`. Перевіряйте вибраний пул, `pm.status_listen`, перезапуск FPM і журнал `observability-<project>-fpm.service`. Для RabbitMQ `connection refused` на `15692` вимагає перевірки Prometheus endpoint брокера; це не його AMQP-порт.
 
-У новому майстрі `./observability-agent setup --check` перевіряє вибрані Nginx/RabbitMQ endpoints безпосередньо. Nginx має повернути формат `stub_status`, а не HTML, redirect або сторінку Basic Auth. У центрі після кількох collection intervals перевірте приріст `nginx_requests_total{project="<project>"}`; лічильник стосується всього Nginx instance. Для RabbitMQ перевірте `rabbitmq_queue_messages{project="<project>"}`: при `/metrics/detailed` або `/metrics/per-object` мають бути labels `queue` і `vhost`, а значення включають ready та unacknowledged messages. Порожній набір черг і помилка доступу до endpoint — різні результати. Параметри описані в [довідці майстра](project-shell-manager.md).
+У новому майстрі `./observability-agent setup --check` перевіряє вибрані Nginx/RabbitMQ endpoints безпосередньо. Nginx має повернути формат `stub_status`, а не HTML, redirect або сторінку Basic Auth. У центрі після кількох collection intervals перевірте приріст `nginx_requests_total{project="<project>"}`; лічильник стосується всього Nginx instance. Для RabbitMQ перевірте `rabbitmq_queue_messages{project="<project>"}`: при `/metrics/detailed` або `/metrics/per-object` мають бути labels `queue` і `vhost`, а значення включають ready та unacknowledged messages. Порожній набір черг і помилка доступу до endpoint — різні результати. Параметри описані в [довідці майстра](project-instance/project-shell-manager.md).
 
 Перевірте також label `pool` у `phpfpm_up`: значення `1` для `www` нічого не говорить про інший пул магазину. Якщо `завершено: no`, а в pool.d є лише `zz-observability-status-<project>.conf`, підготовка ввімкнула метрики status listener, але підключення PHP ще не завершене. Виправте вибраний `fpm_pool` у збережених параметрах і повторіть завершення актуальним майстром, який оновлює обидва fragments. Не дописуйте `finished=yes` вручну.
 

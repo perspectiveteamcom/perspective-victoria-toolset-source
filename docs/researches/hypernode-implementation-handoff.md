@@ -1,6 +1,8 @@
 # Hypernode observability implementation handoff
 
-Implement `hypernode` as a supported project runtime in this repository. A central operator should be able to prepare a per-node bundle, and a Hypernode operator should be able to validate, install, inspect, upgrade, and roll back that bundle as `app` using Hypernode Supervisor. Reuse the current tenant ingest and read routes, Collector, vmagent, exporters, Magento packages, gateways, and CI marker. Support the same signal families as the existing stack wherever the node can supply them, and report unavailable signals with an actionable reason. The [feasibility report](hypernode-observability.md) contains the source references and isolated transport results. The [operator guide blueprint](../confluence/devops/hypernode-setup.md) is the separate outline for the eventual Confluence guide.
+> Historical implementation plan. For current commands and paths, use the [Hypernode operator guide](../confluence/devops/hypernode-setup.md).
+
+Implement `hypernode` as a supported project runtime in this repository. A central operator should be able to prepare a per-node bundle, and a Hypernode operator should be able to validate, install, inspect, upgrade, and roll back that bundle as `app` using Hypernode Supervisor. Reuse the current tenant ingest and read routes, Collector, vmagent, exporters, Magento packages, gateways, and CI marker. Support the same signal families as the existing stack wherever the node can supply them, and report unavailable signals with an actionable reason. The [feasibility report](hypernode-observability.md) contains the source references and isolated transport results. The [operator guide](../confluence/devops/hypernode-setup.md) now records the implemented workflow.
 
 ## Starting state and first steps
 
@@ -19,7 +21,7 @@ observability render-project SLUG --config FILE [--check]
 observability-agent hypernode preflight --bundle DIR [--json]
 observability-agent hypernode install --bundle DIR
 observability-agent hypernode status --root DIR [--json]
-observability-agent hypernode upgrade --root DIR --bundle DIR
+observability-agent hypernode upgrade --bundle DIR
 observability-agent hypernode rollback --root DIR
 ```
 
