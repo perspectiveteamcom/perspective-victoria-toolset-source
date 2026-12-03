@@ -76,7 +76,11 @@ func Central(args []string) error {
 		return err
 	}
 	config := object{"name": "victoria-central", "services": services, "networks": object{"backend": object{}}, "volumes": volumes}
-	if err = configfile.JSON(filepath.Join(root, "compose.central.yaml"), config, 0644); err != nil {
+	data, err := configfile.MarshalYAML(config)
+	if err != nil {
+		return err
+	}
+	if err = configfile.Write(filepath.Join(root, "compose.central.yaml"), data, 0644); err != nil {
 		return err
 	}
 	fmt.Println("Rendered compose.central.yaml.")

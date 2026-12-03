@@ -2,7 +2,6 @@ package grafana
 
 import (
 	"bytes"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -11,6 +10,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"gopkg.in/yaml.v3"
 
 	"victoria/internal/checkout"
 	"victoria/internal/configfile"
@@ -115,11 +116,10 @@ func (u upgrade) preserve(path string, data []byte) error {
 	return configfile.Write(filepath.Join(u.backup, rel), data, 0600)
 }
 func (u upgrade) save(path string, d object) error {
-	data, err := json.MarshalIndent(d, "", "  ")
+	data, err := configfile.MarshalYAML(d)
 	if err != nil {
 		return err
 	}
-	data = append(data, '\n')
 	original, err := os.ReadFile(path)
 	if err == nil {
 		if bytes.Equal(original, data) {
@@ -139,9 +139,18 @@ func (u upgrade) mode(path string) os.FileMode {
 	}
 	return 0644
 }
+func readCompose(path string) (object, error) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil, err
+	}
+	var document object
+	err = yaml.Unmarshal(data, &document)
+	return document, err
+}
 func (u upgrade) compose() error {
 	path := filepath.Join(u.root, "compose.central.yaml")
-	d, err := configfile.Read(path)
+	d, err := readCompose(path)
 	if err != nil {
 		return err
 	}
@@ -198,7 +207,7 @@ func (u upgrade) compose() error {
 	return u.save(path, d)
 }
 func (u upgrade) overlay(path string) error {
-	d, err := configfile.Read(path)
+	d, err := readCompose(path)
 	if err != nil {
 		return err
 	}

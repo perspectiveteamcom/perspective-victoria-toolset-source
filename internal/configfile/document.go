@@ -59,6 +59,20 @@ func JSON(path string, value any, mode os.FileMode) error {
 	return Write(path, append(data, '\n'), mode)
 }
 
+// MarshalYAML encodes a configuration document in block-style YAML.
+func MarshalYAML(value any) ([]byte, error) {
+	var out bytes.Buffer
+	enc := yaml.NewEncoder(&out)
+	enc.SetIndent(2)
+	if err := enc.Encode(value); err != nil {
+		return nil, err
+	}
+	if err := enc.Close(); err != nil {
+		return nil, err
+	}
+	return out.Bytes(), nil
+}
+
 // ReplaceStrings transforms values recursively, leaving property names intact.
 func ReplaceStrings(value any, rewrite func(string) string) any {
 	switch v := value.(type) {

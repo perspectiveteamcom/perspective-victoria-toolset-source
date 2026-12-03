@@ -1,22 +1,22 @@
-# Perspective Victoria toolset source
+# Вихідний код інструментів Perspective Victoria
 
-This repository owns the observability setup wizard, project agent binaries, and their release builds. The central server configuration and operator installation instructions live in [Perspective Victoria setup](https://github.com/perspectiveteamcom/perspective-victoria-setup#readme).
+У цьому репозиторії зберігається вихідний код майстра налаштування, агентів для серверів магазинів та інструментів для збірки релізів. Конфігурація центрального сервера й інструкції зі встановлення розміщені в [репозиторії налаштування Perspective Victoria](https://github.com/perspectiveteamcom/perspective-victoria-setup#readme).
 
-## Releases
+## Релізи
 
-A version tag such as `v0.1.0` triggers the release workflow. It runs the Go tests, builds the two Linux runtime archives, verifies their checksums, and attaches these assets to the [GitHub release](https://github.com/perspectiveteamcom/perspective-victoria-toolset-source/releases).
+Тег версії, наприклад `v0.1.0`, запускає збірку. GitHub Actions запускає тести Go, збирає два архіви для Linux, перевіряє їхні контрольні суми й додає файли до [релізу на GitHub](https://github.com/perspectiveteamcom/perspective-victoria-toolset-source/releases).
 
-| Asset | Purpose |
+| Файл | Призначення |
 | --- | --- |
-| `observability-runtime-linux-amd64.tar.gz` | Runtime for an x86-64 central server |
-| `observability-runtime-linux-arm64.tar.gz` | Runtime for an ARM64 central server |
-| `SHA256SUMS` | Checksums for both runtime archives |
+| `observability-runtime-linux-amd64.tar.gz` | Комплект для центрального сервера на x86-64 |
+| `observability-runtime-linux-arm64.tar.gz` | Комплект для центрального сервера на ARM64 |
+| `SHA256SUMS` | Контрольні суми обох архівів |
 
-The setup repository owns the Compose definitions, configuration, and examples. Runtime archives carry the compiled executables and the assets those executables use.
+Визначення Compose, конфігурація та приклади зберігаються в репозиторії налаштування. Архіви містять скомпільовані програми й файли, потрібні для їхньої роботи.
 
-## Develop and test
+## Розробка й тестування
 
-Use the Go version declared in [go.mod](go.mod). Run the tests from the source checkout.
+Використовуйте версію Go, зазначену в [go.mod](go.mod). Запускайте тести з кореня репозиторію.
 
 ```sh
 go test ./...
@@ -24,14 +24,16 @@ go test ./...
 (cd project/agent/profile-gateway && go test ./...)
 ```
 
-To test release packaging locally, run `go run ./cmd/package-release --output dist-runtime`. For integration tests, extract the archive into a separate checkout of the setup repository, then set `VICTORIA_TEST_INSTALLATION=/absolute/path/to/setup-checkout` when running `go test ./...`. These tests use its deployment configuration and helper binaries. The release workflow can build and run the unit tests from the source checkout alone.
+Щоб перевірити збірку релізу локально, виконайте `go run ./cmd/package-release --output dist-runtime`.
 
-| Path | Contents |
+Для інтеграційних тестів розпакуйте архів в окрему копію репозиторію налаштування й задайте `VICTORIA_TEST_INSTALLATION=/absolute/path/to/setup-checkout` під час запуску `go test ./...`. Ці тести використовують конфігурацію та допоміжні програми з цієї копії. Збірка релізу й модульні тести працюють у репозиторії вихідного коду окремо.
+
+| Шлях | Вміст |
 | --- | --- |
-| `cmd/observability`, `internal/` | Central CLI, setup wizard, and project bundle generator |
-| `project/agent/` | Shop-side wizard, launcher, and telemetry gateways |
-| `cmd/alert-sink/` | Central alert receiver source |
-| `cmd/package-release/` | Runtime archive builder |
-| `docs/` | Architecture, implementation notes, and detailed operator reference |
+| `cmd/observability`, `internal/` | CLI центрального сервера, майстер налаштування й генератор комплектів проєктів |
+| `project/agent/` | Майстер для серверів магазинів, програма запуску та шлюзи телеметрії |
+| `cmd/alert-sink/` | Вихідний код центрального приймача сповіщень |
+| `cmd/package-release/` | Збірка архівів релізу |
+| `docs/` | Архітектура, нотатки щодо реалізації та довідка для адміністраторів |
 
-See the [architecture](/docs/confluence/common/architecture.md), [wizard reference](/docs/confluence/devops/central-instance/shell-manager.md), and [shop installation reference](/docs/confluence/devops/project-installation/project-installation.md).
+Дивіться [архітектуру](docs/confluence/common/architecture.md), [довідку майстра](docs/confluence/devops/central-instance/shell-manager.md) та [інструкцію зі встановлення на сервері магазину](docs/confluence/devops/project-installation/project-installation.md).
