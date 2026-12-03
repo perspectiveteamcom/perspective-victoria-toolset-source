@@ -7,13 +7,15 @@ import (
 	"testing"
 
 	"victoria/internal/configfile"
+	"victoria/internal/testinstallation"
 )
 
 func TestAlertProvisioningPerProject(t *testing.T) {
+	installation := testinstallation.Root(t)
 	root := t.TempDir()
 	for _, name := range []string{"rules.yaml", "slack-template.yaml"} {
 		path := filepath.Join("config/grafana/alerting", name)
-		data, err := os.ReadFile(filepath.Join("../..", path))
+		data, err := os.ReadFile(filepath.Join(installation, path))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -134,7 +136,7 @@ func TestAlertProvisioningPerProject(t *testing.T) {
 	p.Features = []string{"otel", "profiles"}
 	p.HasStorefrontProbe = true
 	p.StorefrontTargets = []string{"https://shop.example/"}
-	if err := p.LoadBrowserConfig("../../config/synthetic.json"); err != nil {
+	if err := p.LoadBrowserConfig(filepath.Join(installation, "config", "synthetic.json")); err != nil {
 		t.Fatal(err)
 	}
 	document, customized := getRules(p)

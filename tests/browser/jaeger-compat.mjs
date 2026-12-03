@@ -1,7 +1,7 @@
 import vm from 'node:vm';
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
-const code=fs.readFileSync(new URL('../../central/jaeger/compat.js',import.meta.url),'utf8');
+const code=fs.readFileSync(new URL('../../tools/central/jaeger/compat.js',import.meta.url),'utf8');
 const id='0123456789abcdef0123456789abcdef';
 const trace={traceID:id,processes:{p:{serviceName:'shop'}},spans:[
  {spanID:'1111111111111111',traceID:id,operationName:'GET product',processID:'p',startTime:1000,duration:100,tags:[],references:[]},
@@ -73,7 +73,7 @@ assert.equal(requests.length,128,'Search retries must have a finite shared reque
 searchReply=null;
 // Verify the iterative replacement against the original on bounded cases,
 // and against known coverage on a trace too wide for recursive JS traversal.
-const patch=JSON.parse(fs.readFileSync(new URL('../../central/jaeger/large-traces.json',import.meta.url)));
+const patch=JSON.parse(fs.readFileSync(new URL('../../tools/central/jaeger/large-traces.json',import.meta.url)));
 const last=(map,span,before)=>{let result;for(const id of span.childSpanIDs){const c=map.get(id);if(c&&(!before||c.endTime<before)&&(!result||c.endTime>result.endTime))result=c;}return result;};
 const oldCtx={TBe:last},newCtx={TBe:last};vm.runInNewContext(patch.before,oldCtx);vm.runInNewContext(patch.after,newCtx);
 function tree(count){const root={spanID:'root',startTime:1,endTime:count*3+3,childSpanIDs:[]};const m=new Map([['root',root]]);for(let i=0;i<count;i++){const c={spanID:String(i),parentSpanID:'root',startTime:i*3+2,endTime:i*3+3,childSpanIDs:[]};root.childSpanIDs.push(c.spanID);m.set(c.spanID,c);}return m;}

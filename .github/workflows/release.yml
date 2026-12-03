@@ -24,7 +24,7 @@ jobs:
           go test ./...
           (cd project/agent/host && go test ./...)
           (cd project/agent/profile-gateway && go test ./...)
-          go run ./cmd/package-release --runtime-only --output dist-runtime
+          go run ./cmd/package-release --output dist-runtime
           (cd dist-runtime && sha256sum --check SHA256SUMS)
       - name: Publish GitHub release
         env:

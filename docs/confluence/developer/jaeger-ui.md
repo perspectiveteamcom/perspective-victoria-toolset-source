@@ -35,7 +35,7 @@ Datasource `<проєкт> Traces` обслуговує автентифіков
 
 ## Сумісність і перевірка
 
-Версії й SHA-256 зафіксовано в `central/jaeger/releases.json` репозиторію. Деталі траси читаються через Jaeger JSON API VictoriaTraces. Пошук UI звертається до API v3; `central/jaeger/compat.js` перетворює лише запити читання services, operations і trace-summaries на підтримуваний API. Кількість spans, помилок і тривалість обчислюються з відповіді backend, без скорочення траси. Порівняння підтримує до чотирьох ID.
+Версії й SHA-256 зафіксовано в `tools/central/jaeger/releases.json` у вихідному репозиторії. Деталі траси читаються через Jaeger JSON API VictoriaTraces. Пошук UI звертається до API v3; `central/jaeger/compat.js` перетворює лише запити читання services, operations і trace-summaries на підтримуваний API. Кількість spans, помилок і тривалість обчислюються з відповіді backend, без скорочення траси. Порівняння підтримує до чотирьох ID.
 
 Пошук нового span з іншим process-батьком враховується за зв'язками, а не за першим записом відповіді. Відсутній зовнішній parent лишається в `orphanSpanCount`; самі spans і references не змінюються.
 

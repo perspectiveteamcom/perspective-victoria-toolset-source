@@ -12,6 +12,8 @@ A version tag such as `v0.1.0` triggers the release workflow. It runs the Go tes
 | `observability-runtime-linux-arm64.tar.gz` | Runtime for an ARM64 central server |
 | `SHA256SUMS` | Checksums for both runtime archives |
 
+The setup repository owns the Compose definitions, configuration, and examples. Runtime archives carry the compiled executables and the assets those executables use.
+
 ## Develop and test
 
 Use the Go version declared in [go.mod](go.mod). Run the tests from the source checkout.
@@ -22,15 +24,14 @@ go test ./...
 (cd project/agent/profile-gateway && go test ./...)
 ```
 
-To test release packaging locally, run `go run ./cmd/package-release --runtime-only --output dist-runtime`.
+To test release packaging locally, run `go run ./cmd/package-release --output dist-runtime`. For integration tests, extract the archive into a separate checkout of the setup repository, then set `VICTORIA_TEST_INSTALLATION=/absolute/path/to/setup-checkout` when running `go test ./...`. These tests use its deployment configuration and helper binaries. The release workflow can build and run the unit tests from the source checkout alone.
 
 | Path | Contents |
 | --- | --- |
 | `cmd/observability`, `internal/` | Central CLI, setup wizard, and project bundle generator |
 | `project/agent/` | Shop-side wizard, launcher, and telemetry gateways |
-| `central/services/` | Central alert receiver source |
+| `cmd/alert-sink/` | Central alert receiver source |
 | `cmd/package-release/` | Runtime archive builder |
-| `config/`, `examples/` | Defaults for development and standalone archives |
 | `docs/` | Architecture, implementation notes, and detailed operator reference |
 
 See the [architecture](/docs/confluence/common/architecture.md), [wizard reference](/docs/confluence/devops/central-instance/shell-manager.md), and [shop installation reference](/docs/confluence/devops/project-installation/project-installation.md).

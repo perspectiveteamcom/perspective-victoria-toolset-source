@@ -16,20 +16,13 @@ import (
 
 // Read only tracked release assets. A build checkout can also contain
 // local tenants, credentials, generated provisioning and node_modules.
-func assets(root, dest string, runtimeOnly bool) error {
+func assets(root, dest string) error {
 	patterns := []string{
-		"central/jaeger/compat.js", "central/jaeger/flamegraph.js", "central/jaeger/flamegraph.json",
-		"central/jaeger/large-traces.json", "central/jaeger/releases.json", "central/viewers",
+		"tools/central/jaeger/compat.js", "tools/central/jaeger/flamegraph.js", "tools/central/jaeger/flamegraph.json",
+		"tools/central/jaeger/large-traces.json", "tools/central/jaeger/releases.json", "tools/central/viewers",
 		"project/php", "project/nginx", "project/agent/php-environment.md",
 		"tools/browser/Dockerfile.synthetic", "tools/browser/package.json",
 		"tools/browser/package-lock.json", "tools/browser/synthetic.mjs", "tests/php",
-	}
-	if !runtimeOnly {
-		patterns = append(patterns,
-			".env.sample", "README.md", "compose*.yaml", "images.lock.json", "examples",
-			"config", ":(exclude)config/projects/**", ":(exclude)config/grafana-central/**",
-			"central/jaeger", "central/nginx", "docs", "tools/browser",
-		)
 	}
 	cmd := exec.Command("git", append([]string{"ls-files", "-z", "--"}, patterns...)...)
 	cmd.Dir = root
@@ -46,7 +39,11 @@ func assets(root, dest string, runtimeOnly bool) error {
 	}
 	for _, name := range paths {
 		source := filepath.Join(root, name)
-		target := filepath.Join(dest, name)
+		targetName := name
+		if strings.HasPrefix(name, "tools/central/") {
+			targetName = strings.TrimPrefix(name, "tools/")
+		}
+		target := filepath.Join(dest, targetName)
 		st, err := os.Lstat(source)
 		if err != nil {
 			return err

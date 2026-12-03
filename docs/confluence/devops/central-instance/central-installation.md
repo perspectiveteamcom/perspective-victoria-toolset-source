@@ -15,7 +15,7 @@ docker compose -f compose.central.yaml config --quiet
 docker compose -f compose.central.yaml up -d
 ```
 
-`observability init` зберігає наявні доступи при повторному запуску. [.env.sample](../../../../.env.sample) описує налаштування центру. Додавайте потрібні змінні у згенерований `/opt/victoria/.env`, зберігаючи чинні значення. Для посилань у Slack задайте `GRAFANA_ROOT_URL` як HTTPS-адресу Grafana, яку можуть відкрити одержувачі.
+`observability init` зберігає наявні доступи при повторному запуску. [.env.sample](https://github.com/perspectiveteamcom/perspective-victoria-setup/blob/main/.env.sample) описує налаштування центру. Додавайте потрібні змінні у згенерований `/opt/victoria/.env`, зберігаючи чинні значення. Для посилань у Slack задайте `GRAFANA_ROOT_URL` як HTTPS-адресу Grafana, яку можуть відкрити одержувачі.
 Обліковий запис ID 1 зарезервований під центральні служби.
 
 Альтернатива - інтерактивний майстер `./observability`: «Центр: початкове налаштування та запуск» виконує той самий ланцюжок. Деталі меню - [керування центром](shell-manager.md).

@@ -9,24 +9,19 @@ import (
 	"testing"
 
 	"victoria/internal/configfile"
+	"victoria/internal/testinstallation"
 )
 
 func checkoutRoot(t *testing.T) string {
 	t.Helper()
-	root, err := os.Getwd()
-	if err != nil {
-		t.Fatal(err)
-	}
-	for {
-		if _, err := os.Stat(filepath.Join(root, "config", "service-templates.yaml")); err == nil {
-			return root
+	installation := testinstallation.Root(t)
+	root := t.TempDir()
+	for _, name := range []string{"config", "libexec", "project"} {
+		if err := os.Symlink(filepath.Join(installation, name), filepath.Join(root, name)); err != nil {
+			t.Fatal(err)
 		}
-		parent := filepath.Dir(root)
-		if parent == root {
-			t.Fatal("not running from the checkout")
-		}
-		root = parent
 	}
+	return root
 }
 
 func writeTenant(t *testing.T, root, slug string) {
@@ -258,9 +253,9 @@ func TestHypernodeValidation(t *testing.T) {
 		t.Fatalf("valid hypernode settings rejected: %v", err)
 	}
 	cases := []struct {
-		name  string
-		mut   func(*Settings)
-		want  string
+		name string
+		mut  func(*Settings)
+		want string
 	}{
 		{"http endpoint", func(s *Settings) { s.Endpoint = "http://telemetry.example.com" }, "HTTPS"},
 		{"document root", func(s *Settings) { s.AgentRoot = "/data/web/public_html/agent" }, "document root"},

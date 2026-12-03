@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto';
 import { transform, version } from '../browser/node_modules/esbuild/lib/main.js';
 
 if (version !== '0.28.2') throw new Error('Use the pinned tools/browser esbuild 0.28.2');
-const root = new URL('../../central/jaeger/', import.meta.url);
+const root = new URL('../central/jaeger/', import.meta.url);
 const source = await readFile(new URL('flamegraph.tsx', root), 'utf8');
 const {code} = await transform(source, {
   loader: 'tsx', format: 'iife', globalName: 'FlamegraphExtension',

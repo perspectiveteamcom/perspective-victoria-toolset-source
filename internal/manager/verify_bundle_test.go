@@ -6,33 +6,15 @@ import (
 	"testing"
 
 	"victoria/internal/configfile"
+	"victoria/internal/testinstallation"
 )
-
-// checkoutRoot walks up from the working directory to the release checkout.
-func checkoutRoot(t *testing.T) string {
-	t.Helper()
-	root, err := os.Getwd()
-	if err != nil {
-		t.Fatal(err)
-	}
-	for {
-		if _, err := os.Stat(filepath.Join(root, "libexec", "manifest.json")); err == nil {
-			return root
-		}
-		parent := filepath.Dir(root)
-		if parent == root {
-			t.Fatal("libexec/manifest.json not found")
-		}
-		root = parent
-	}
-}
 
 // TestVerifyBundleAcceptsHypernodeArchive proves the archive-verification gate
 // used by the interactive export accepts a freshly rendered hypernode bundle:
 // the agent executable, gateways and release-marker must match the release
 // manifest for the recorded architecture.
 func TestVerifyBundleAcceptsHypernodeArchive(t *testing.T) {
-	root := checkoutRoot(t)
+	root := testinstallation.Root(t)
 	source := filepath.Join(root, "projects", "verification-tenant", "agent")
 	if _, err := os.Stat(source); err != nil {
 		t.Skip("render the verification bundle first")

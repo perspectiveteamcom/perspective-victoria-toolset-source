@@ -25,3 +25,10 @@ node_modules/
 
 # Runtime archives can be built alongside the source checkout.
 /dist-runtime/
+
+# Local build outputs.
+/observability
+/check-php
+/bin/
+/libexec/*/linux-*/
+/libexec/manifest.json

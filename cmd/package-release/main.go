@@ -11,15 +11,15 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 
-	"victoria/internal/checkout"
 	"victoria/internal/releasebin"
 )
 
 var helpers = map[string]string{
 	"observability-agent": "project/agent/host", "run-with-telemetry": "project/agent/launcher",
 	"rum-gateway": "project/agent/rum-gateway", "profile-gateway": "project/agent/profile-gateway",
-	"release-marker": "project/ci/release-marker", "alert-sink": "central/services/alert-sink",
+	"release-marker": "project/ci/release-marker", "alert-sink": "cmd/alert-sink",
 }
 
 func build(root, src, dest, arch string) error {
@@ -44,12 +44,12 @@ func digest(path string) (string, error) {
 }
 func run() error {
 	output := flag.String("output", "dist", "new directory for Linux release archives")
-	runtimeOnly := flag.Bool("runtime-only", false, "build an archive for an existing setup checkout")
 	flag.Parse()
-	root, err := checkout.Root()
+	tree, err := exec.Command("git", "rev-parse", "--show-toplevel").Output()
 	if err != nil {
-		return err
+		return fmt.Errorf("locate toolset source checkout: %w", err)
 	}
+	root := strings.TrimSpace(string(tree))
 	dest, err := filepath.Abs(*output)
 	if err != nil {
 		return err
@@ -66,7 +66,7 @@ func run() error {
 	}
 	defer os.RemoveAll(stage)
 	common := filepath.Join(stage, "common")
-	if err = assets(root, common, *runtimeOnly); err != nil {
+	if err = assets(root, common); err != nil {
 		return err
 	}
 	manifest := map[string]string{}
@@ -99,13 +99,9 @@ func run() error {
 	if err = os.Mkdir(out, 0755); err != nil {
 		return err
 	}
-	prefix := "observability-linux-"
-	if *runtimeOnly {
-		prefix = "observability-runtime-linux-"
-	}
 	var sums string
 	for _, arch := range releasebin.Architectures {
-		name := prefix + arch + ".tar.gz"
+		name := "observability-runtime-linux-" + arch + ".tar.gz"
 		path := filepath.Join(out, name)
 		if err = archive(path, common, filepath.Join(stage, arch)); err != nil {
 			return err

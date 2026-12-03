@@ -83,7 +83,7 @@ git pull --ff-only
 docker compose -f compose.central.yaml restart vmalert
 ```
 
-На Linux arm64 використовуйте `./bin/linux-arm64/observability`. Команда читає активний список центрального Compose та оновлює правила всіх комплектів у ньому. `--restart` один раз перезапускає Grafana після запису provisioning. Для поетапної перевірки спочатку запустіть `./observability alerts --bundle projects/shop-stage`. Додайте `--install` для встановлення одного проєкту, після чого перезавантажте provisioning через Grafana Admin API або перезапустіть Grafana.
+На Linux arm64 використовуйте `./observability`. Команда читає активний список центрального Compose та оновлює правила всіх комплектів у ньому. `--restart` один раз перезапускає Grafana після запису provisioning. Для поетапної перевірки спочатку запустіть `./observability alerts --bundle projects/shop-stage`. Додайте `--install` для встановлення одного проєкту, після чого перезавантажте provisioning через Grafana Admin API або перезапустіть Grafana.
 
 У **Alerting → Alert rules** перевірте папки активних проєктів у розділі **Grafana-managed**, стан `http5xx` та маршрути для 403 і відсутніх результатів. Оновлення вимикає **Manage alerts via Alerting UI** для проєктних Metrics та Service health datasource. Grafana далі використовує їх для запитів у правилах, панелях та Explore.
 
