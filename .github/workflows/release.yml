@@ -1,0 +1,37 @@
+name: Publish setup wizard binaries
+
+on:
+  push:
+    tags:
+      - 'v[0-9]+.[0-9]+.[0-9]+'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: '**/go.sum'
+      - name: Test and build runtime archives
+        run: |
+          go test ./...
+          (cd project/agent/host && go test ./...)
+          (cd project/agent/profile-gateway && go test ./...)
+          go run ./cmd/package-release --runtime-only --output dist-runtime
+          (cd dist-runtime && sha256sum --check SHA256SUMS)
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          gh release create "$RELEASE_TAG" --verify-tag --generate-notes \
+            dist-runtime/observability-runtime-linux-amd64.tar.gz \
+            dist-runtime/observability-runtime-linux-arm64.tar.gz \
+            dist-runtime/SHA256SUMS
