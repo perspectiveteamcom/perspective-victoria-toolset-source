@@ -33,6 +33,20 @@ func Read(path string) (Object, error) {
 	return value, err
 }
 
+// ReadYAML also accepts legacy JSON documents and decodes scalar types as YAML.
+func ReadYAML(path string) (Object, error) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil, err
+	}
+	var value Object
+	err = yaml.Unmarshal(data, &value)
+	if err == nil && value == nil {
+		err = errors.New("empty configuration: " + path)
+	}
+	return value, err
+}
+
 func Write(path string, data []byte, mode os.FileMode) error {
 	dir := filepath.Dir(path)
 	if err := os.MkdirAll(dir, 0755); err != nil {

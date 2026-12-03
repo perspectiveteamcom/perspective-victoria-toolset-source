@@ -49,7 +49,7 @@ func WriteSharedStorefront(root string, bundles []string) error {
 			return fmt.Errorf("multiple active storefront bundles for %s", slug)
 		}
 		seen[slug] = true
-		probe, err := configfile.Read(filepath.Join(bundle, "central/blackbox-storefront.yml"))
+		probe, err := configfile.ReadYAML(filepath.Join(bundle, "central/blackbox-storefront.yml"))
 		if err != nil {
 			return err
 		}
@@ -61,7 +61,7 @@ func WriteSharedStorefront(root string, bundles []string) error {
 		for name, definition := range definitions {
 			modules[prefix+name] = definition
 		}
-		scrape, err := configfile.Read(filepath.Join(bundle, "central/scrape-storefront.yml"))
+		scrape, err := configfile.ReadYAML(filepath.Join(bundle, "central/scrape-storefront.yml"))
 		if err != nil {
 			return err
 		}

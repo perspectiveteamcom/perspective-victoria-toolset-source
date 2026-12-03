@@ -46,7 +46,7 @@ func (m *manager) activate() error {
 	if err = grafana.Upgrade(nil); err != nil {
 		return err
 	}
-	if err = c.syncStorefront(); err != nil {
+	if err = c.syncSharedMonitoring(); err != nil {
 		return err
 	}
 	if err = run(c.cmd("config", "--quiet")); err != nil {

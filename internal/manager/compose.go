@@ -15,11 +15,26 @@ import (
 	"victoria/internal/tenant"
 )
 
+type sharedMonitoring struct {
+	composeFile, configFile, inputFile string
+	legacyPrefixes                     []string
+	render                             func(string, []string) error
+}
+
+var sharedServices = []sharedMonitoring{
+	{deployment.SharedStorefrontCompose, deployment.SharedStorefrontConfig, "scrape-storefront.yml",
+		[]string{"storefront-probe-", "storefront-vmagent-"}, deployment.WriteSharedStorefront},
+	{deployment.SharedProjectAlertsCompose, deployment.SharedProjectAlertsConfig, "alerts.yml",
+		[]string{"vmalert-"}, deployment.WriteSharedProjectAlerts},
+	{deployment.SharedSyntheticCompose, deployment.SharedSyntheticConfig, "synthetic.json",
+		[]string{"synthetic-"}, deployment.WriteSharedSynthetic},
+}
+
 type compose struct {
-	m          *manager
-	project    string
-	files      []string
-	storefront bool
+	m           *manager
+	project     string
+	files       []string
+	sharedFiles []string
 }
 
 func (c compose) cmd(args ...string) *exec.Cmd {
@@ -27,9 +42,8 @@ func (c compose) cmd(args ...string) *exec.Cmd {
 	for _, file := range c.files {
 		a = append(a, "-f", file)
 	}
-	if c.storefront {
-		a = append(a, "-f", filepath.Join(c.m.root, deployment.SharedStorefrontCompose),
-			"-f", filepath.Join(c.m.root, deployment.SharedStorefrontConfig))
+	for _, file := range c.sharedFiles {
+		a = append(a, "-f", file)
 	}
 	cmd := c.m.command(append(a, args...)...)
 	cmd.Env = slices.DeleteFunc(os.Environ(), func(v string) bool {
@@ -118,19 +132,26 @@ func (m *manager) prepareCompose() (compose, error) {
 		}
 		c.files = append(c.files, path)
 	}
-	c.storefront = exists(filepath.Join(m.root, deployment.SharedStorefrontCompose)) &&
-		exists(filepath.Join(m.root, deployment.SharedStorefrontConfig))
+	c.loadSharedFiles()
 	return c, nil
 }
 
-func (c *compose) syncStorefront() error {
-	if !exists(filepath.Join(c.m.root, deployment.SharedStorefrontCompose)) {
-		return nil
+func (c *compose) loadSharedFiles() {
+	c.sharedFiles = nil
+	for _, shared := range sharedServices {
+		base := filepath.Join(c.m.root, shared.composeFile)
+		config := filepath.Join(c.m.root, shared.configFile)
+		if exists(base) && exists(config) {
+			c.sharedFiles = append(c.sharedFiles, base, config)
+		}
 	}
-	var bundles []string
+}
+
+func (c *compose) syncSharedMonitoring() error {
+	projects := map[string]configfile.Object{}
 	for _, file := range c.files {
 		bundle := filepath.Dir(filepath.Dir(file))
-		if !exists(filepath.Join(bundle, "central/scrape-storefront.yml")) {
+		if !exists(filepath.Join(bundle, "agent/deployment.json")) {
 			continue
 		}
 		document, err := configfile.Read(file)
@@ -138,22 +159,37 @@ func (c *compose) syncStorefront() error {
 			return err
 		}
 		services, _ := document["services"].(configfile.Object)
-		legacy := false
-		for service := range services {
-			if strings.HasPrefix(service, "storefront-vmagent-") || strings.HasPrefix(service, "storefront-probe-") {
-				legacy = true
-				break
+		projects[bundle] = services
+	}
+	for _, shared := range sharedServices {
+		if !exists(filepath.Join(c.m.root, shared.composeFile)) {
+			continue
+		}
+		var bundles []string
+		for bundle, services := range projects {
+			if !exists(filepath.Join(bundle, "central", shared.inputFile)) {
+				continue
+			}
+			legacy := false
+			for service := range services {
+				if slices.ContainsFunc(shared.legacyPrefixes, func(prefix string) bool { return strings.HasPrefix(service, prefix) }) {
+					legacy = true
+					break
+				}
+			}
+			if !legacy {
+				bundles = append(bundles, bundle)
 			}
 		}
-		if !legacy {
-			bundles = append(bundles, bundle)
+		slices.Sort(bundles)
+		if len(bundles) > 0 || exists(filepath.Join(c.m.root, shared.configFile)) {
+			if err := shared.render(c.m.root, bundles); err != nil {
+				return err
+			}
 		}
 	}
-	c.storefront = len(bundles) > 0 || c.storefront
-	if !c.storefront {
-		return nil
-	}
-	return deployment.WriteSharedStorefront(c.m.root, bundles)
+	c.loadSharedFiles()
+	return nil
 }
 func (c compose) stopLegacy() error {
 	id, err := output(c.cmd("ps", "-q", "grafana"))
@@ -214,7 +250,7 @@ func (m *manager) centralSetup() error {
 	if err != nil {
 		return err
 	}
-	if err = c.syncStorefront(); err != nil {
+	if err = c.syncSharedMonitoring(); err != nil {
 		return err
 	}
 	if err = run(c.cmd("config", "--quiet")); err != nil {

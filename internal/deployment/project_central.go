@@ -2,6 +2,7 @@ package deployment
 
 import (
 	"fmt"
+	"os"
 	"path/filepath"
 	"strings"
 
@@ -61,7 +62,21 @@ func (b bundle) centralFiles() error {
 	if err = b.alerts(); err != nil {
 		return err
 	}
-	if err = b.file("central/read-token", b.value("read_token"), 0600); err != nil {
+	services := object{"grafana-server": object{"environment": object{variable: b.value("read_token")}}}
+	if _, err := os.Stat(filepath.Join(b.root, SharedProjectAlertsCompose)); os.IsNotExist(err) {
+		if err = b.legacyProjectAlerts(services); err != nil {
+			return err
+		}
+	} else if err != nil {
+		return err
+	}
+	if err = b.storefrontProbe(services); err != nil {
+		return err
+	}
+	return b.synthetic(services)
+}
+func (b bundle) legacyProjectAlerts(services object) error {
+	if err := b.file("central/read-token", b.value("read_token"), 0600); err != nil {
 		return err
 	}
 	alert, err := b.service("vmalert")
@@ -71,12 +86,10 @@ func (b bundle) centralFiles() error {
 	account := fmt.Sprint(b.tenant["account"])
 	alert["command"] = []string{"-rule=/etc/vmalert/alerts.yml", "-datasource.url=http://vmauth:8427/metrics", "-datasource.bearerTokenFile=/run/secrets/read-token", "-notifier.url=http://alertmanager:9093", "-evaluationInterval=30s", "-remoteWrite.url=http://vminsert:8480/insert/" + account + "/prometheus", "-remoteRead.url=http://vmselect:8481/select/" + account + "/prometheus"}
 	alert["volumes"] = []string{b.relative + "/central/alerts.yml:/etc/vmalert/alerts.yml:ro", b.relative + "/central/read-token:/run/secrets/read-token:ro"}
-	services := object{"vmalert-" + b.Slug: alert, "grafana-server": object{"environment": object{variable: b.value("read_token")}}}
-	if err = b.storefrontProbe(services); err != nil {
-		return err
-	}
-	return b.synthetic(services)
+	services["vmalert-"+b.Slug] = alert
+	return nil
 }
+
 func (b bundle) alerts() error {
 	alerts, err := configfile.Read(filepath.Join(b.root, "config/alerts.yml"))
 	if err != nil {
@@ -146,11 +159,6 @@ func (b bundle) synthetic(services object) error {
 	}
 	probe := boundedName("synthetic-collector-"+b.Slug, 63)
 	queue := "synthetic-queue-" + b.Slug
-	collector, err := b.service("collector")
-	if err != nil {
-		return err
-	}
-	services[probe] = object{"image": collector["image"], "restart": "unless-stopped", "user": "0:0", "command": []string{"--config=/etc/otel/config.yaml"}, "networks": []string{"backend"}, "environment": object{"INGEST_TOKEN": b.value("ingest_token")}, "mem_limit": "128m", "volumes": []string{b.relative + "/central/synthetic-collector.yaml:/etc/otel/config.yaml:ro", queue + ":/var/lib/otelcol"}}
 	synthetic, err := configfile.Read(filepath.Join(b.root, "config/synthetic.json"))
 	if err != nil {
 		return err
@@ -176,6 +184,16 @@ func (b bundle) synthetic(services object) error {
 	if err = configfile.JSON(filepath.Join(b.stage, "central/synthetic.json"), synthetic, 0644); err != nil {
 		return err
 	}
+	if _, err := os.Stat(filepath.Join(b.root, SharedSyntheticCompose)); err == nil {
+		return b.json("central/compose.yaml", object{"services": services})
+	} else if !os.IsNotExist(err) {
+		return err
+	}
+	collector, err := b.service("collector")
+	if err != nil {
+		return err
+	}
+	services[probe] = object{"image": collector["image"], "restart": "unless-stopped", "user": "0:0", "command": []string{"--config=/etc/otel/config.yaml"}, "networks": []string{"backend"}, "environment": object{"INGEST_TOKEN": b.value("ingest_token")}, "mem_limit": "128m", "volumes": []string{b.relative + "/central/synthetic-collector.yaml:/etc/otel/config.yaml:ro", queue + ":/var/lib/otelcol"}}
 	browser, err := b.service("synthetic")
 	if err != nil {
 		return err

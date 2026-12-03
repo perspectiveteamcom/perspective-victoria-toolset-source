@@ -20,25 +20,27 @@ import (
 )
 
 var commands = map[string]func([]string) error{
-	"smoke":                    delivery.Smoke,
-	"check-storefront-traces":  storefront.Run,
-	"init":                     tenant.Init,
-	"package-setup-update":     setupupdate.Package,
-	"tenant-auth":              tenant.Register,
-	"enable-log-stats":         tenant.LogStats,
-	"enable-profile-routes":    tenant.Profiles,
-	"enable-trace-metadata":    tenant.Metadata,
-	"alerts":                   manager.RefreshAlerts,
-	"dashboards":               grafana.Run,
-	"setup-jaeger":             grafana.Upgrade,
-	"render-project":           deployment.Project,
-	"render-central":           deployment.Central,
-	"render-shared-storefront": deployment.RenderSharedStorefront,
-	"package-native-binaries":  nativepkg.Run,
-	"check-project":            delivery.Run,
-	"prepare-jaeger":           jaeger.Run,
-	"backup":                   backup.Run,
-	"lock-images":              imagelock.Run,
+	"smoke":                        delivery.Smoke,
+	"check-storefront-traces":      storefront.Run,
+	"init":                         tenant.Init,
+	"package-setup-update":         setupupdate.Package,
+	"tenant-auth":                  tenant.Register,
+	"enable-log-stats":             tenant.LogStats,
+	"enable-profile-routes":        tenant.Profiles,
+	"enable-trace-metadata":        tenant.Metadata,
+	"alerts":                       manager.RefreshAlerts,
+	"dashboards":                   grafana.Run,
+	"setup-jaeger":                 grafana.Upgrade,
+	"render-project":               deployment.Project,
+	"render-central":               deployment.Central,
+	"render-shared-storefront":     deployment.RenderSharedStorefront,
+	"render-shared-project-alerts": deployment.RenderSharedProjectAlerts,
+	"render-shared-synthetic":      deployment.RenderSharedSynthetic,
+	"package-native-binaries":      nativepkg.Run,
+	"check-project":                delivery.Run,
+	"prepare-jaeger":               jaeger.Run,
+	"backup":                       backup.Run,
+	"lock-images":                  imagelock.Run,
 }
 
 const usage = `usage: observability [--project SLUG | --check]
@@ -58,6 +60,8 @@ const usage = `usage: observability [--project SLUG | --check]
   setup-jaeger                     Update Jaeger assets and central provisioning
   render-central                   Generate Compose and central provisioning
   render-shared-storefront BUNDLE [BUNDLE ...]    Build shared storefront probe config
+  render-shared-project-alerts BUNDLE [BUNDLE ...]    Build shared project rule config
+  render-shared-synthetic BUNDLE [BUNDLE ...]    Build shared browser and collector config
   render-project SLUG --config FILE    Generate a private project bundle
   package-native-binaries DEST     Extract checked Linux executables
   package-setup-update --output DIR [--architecture amd64|arm64]
