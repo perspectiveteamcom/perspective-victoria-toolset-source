@@ -58,13 +58,15 @@
 
 ```yaml
 rules:
-  redis:
+  storefront-access:
     enabled: false
   latency:
     threshold: 2
   cron:
     enabled: true
 ```
+
+Якщо геоблокування навмисно відхиляє запити центра, цей приклад призупиняє правило `Central monitor access rejected` лише для `shop-stage`. **Silence** тимчасово приховує сповіщення, а `enabled: false` зупиняє обчислення правила та прибирає його з активних алертів. Для відновлення задайте `enabled: true` або вилучіть override і повторно застосуйте provisioning цього проєкту.
 
 - Для будь-якого правила задайте `enabled`, `severity`, `title`, `for` або `keep_firing_for`.
 - Для простих порогів задайте `threshold` і `compare: gt|lt`. Для вікон, маршрутів, кодів, кількості зразків і складених порогів змініть `query` або `condition`. Для `errors` задайте `window` і зміщення `history` у секундах. `condition` порівнює поточне `$A` з історичними `$B`, `$C`, `$D`.
