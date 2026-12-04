@@ -116,5 +116,8 @@ func operations(root string) error {
 	if err != nil {
 		return err
 	}
-	return configfile.JSON(filepath.Join(dest, "provisioning/dashboards/default.yml"), provider, 0644)
+	if err = configfile.JSON(filepath.Join(dest, "provisioning/dashboards/default.yml"), provider, 0644); err != nil {
+		return err
+	}
+	return grafana.InstallOperationsDashboards(root)
 }

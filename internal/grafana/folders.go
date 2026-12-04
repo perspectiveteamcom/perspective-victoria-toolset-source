@@ -77,7 +77,38 @@ type candidate struct {
 	dashboard object
 }
 
+// InstallOperationsDashboards copies central dashboards into the existing
+// file provider, so they are available before any project is onboarded.
+func InstallOperationsDashboards(root string) error {
+	pattern := filepath.Join(root, "config/grafana/dashboards/operations", "*.json")
+	files, err := filepath.Glob(pattern)
+	if err != nil {
+		return err
+	}
+	directory := filepath.Join(root, "config/grafana-central/dashboards/Operations")
+	for _, source := range files {
+		data, err := os.ReadFile(source)
+		if err != nil {
+			return err
+		}
+		path := filepath.Join(directory, filepath.Base(source))
+		current, err := os.ReadFile(path)
+		if err != nil && !os.IsNotExist(err) {
+			return err
+		}
+		if !bytes.Equal(current, data) {
+			if err := configfile.Write(path, data, 0644); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
 func Organize(root string) error {
+	if err := InstallOperationsDashboards(root); err != nil {
+		return err
+	}
 	base := filepath.Join(root, "config/grafana-central")
 	directory := filepath.Join(base, "dashboards")
 	if err := os.MkdirAll(directory, 0755); err != nil {
