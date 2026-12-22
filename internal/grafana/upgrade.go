@@ -2,6 +2,7 @@ package grafana
 
 import (
 	"bytes"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -116,7 +117,14 @@ func (u upgrade) preserve(path string, data []byte) error {
 	return configfile.Write(filepath.Join(u.backup, rel), data, 0600)
 }
 func (u upgrade) save(path string, d object) error {
-	data, err := configfile.MarshalYAML(d)
+	var data []byte
+	var err error
+	if filepath.Ext(path) == ".json" {
+		data, err = json.MarshalIndent(d, "", "  ")
+		data = append(data, '\n')
+	} else {
+		data, err = configfile.MarshalYAML(d)
+	}
 	if err != nil {
 		return err
 	}
