@@ -55,26 +55,45 @@ func patchUI(base, ui string) error {
 	return bootstrap(base, ui, index)
 }
 
-func patchFlamegraph(base, ui string) error {
-	var p struct {
-		File, Start, End string
-		Upstream         string `json:"upstream_sha256"`
-		Source           string `json:"source_sha256"`
-		Compiled         string `json:"compiled_sha256"`
-	}
+type flamegraphPatch struct {
+	File, Start, End string
+	Upstream         string `json:"upstream_sha256"`
+	Source           string `json:"source_sha256"`
+	Compiled         string `json:"compiled_sha256"`
+}
+
+// CheckFlamegraphArtifacts verifies the files required by the runtime patcher.
+func CheckFlamegraphArtifacts(base string) error {
+	_, _, err := loadFlamegraphPatch(base)
+	return err
+}
+
+func loadFlamegraphPatch(base string) (flamegraphPatch, []byte, error) {
+	var p flamegraphPatch
 	if err := readJSON(filepath.Join(base, "flamegraph.json"), &p); err != nil {
-		return err
+		return p, nil, err
 	}
 	source, err := os.ReadFile(filepath.Join(base, "flamegraph.tsx"))
 	if err != nil {
-		return err
+		return p, nil, err
+	}
+	if digest(source) != p.Source {
+		return p, nil, errors.New("Jaeger flamegraph artifact/checksum mismatch: flamegraph.tsx")
 	}
 	compiled, err := os.ReadFile(filepath.Join(base, "flamegraph.js"))
 	if err != nil {
-		return err
+		return p, nil, err
 	}
-	if digest(source) != p.Source || digest(compiled) != p.Compiled {
-		return errors.New("Jaeger flamegraph artifact/checksum mismatch")
+	if digest(compiled) != p.Compiled {
+		return p, nil, errors.New("Jaeger flamegraph artifact/checksum mismatch: flamegraph.js")
+	}
+	return p, compiled, nil
+}
+
+func patchFlamegraph(base, ui string) error {
+	p, compiled, err := loadFlamegraphPatch(base)
+	if err != nil {
+		return err
 	}
 	if !filepath.IsLocal(p.File) {
 		return errors.New("invalid flamegraph asset filename")

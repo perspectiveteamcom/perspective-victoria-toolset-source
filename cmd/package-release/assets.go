@@ -12,6 +12,8 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+
+	"victoria/internal/jaeger"
 )
 
 // Read only tracked release assets. A build checkout can also contain
@@ -19,6 +21,7 @@ import (
 func assets(root, dest string) error {
 	patterns := []string{
 		"tools/central/jaeger/compat.js", "tools/central/jaeger/flamegraph.js", "tools/central/jaeger/flamegraph.json",
+		"tools/central/jaeger/flamegraph.tsx",
 		"tools/central/jaeger/large-traces.json", "tools/central/jaeger/releases.json", "tools/central/viewers",
 		"project/php", "project/nginx", "project/agent/php-environment.md",
 		"tools/browser/Dockerfile.synthetic", "tools/browser/package.json",
@@ -61,6 +64,9 @@ func assets(root, dest string) error {
 		if err = os.WriteFile(target, b, 0644); err != nil {
 			return err
 		}
+	}
+	if err := jaeger.CheckFlamegraphArtifacts(filepath.Join(dest, "central", "jaeger")); err != nil {
+		return fmt.Errorf("package Jaeger flamegraph: %w", err)
 	}
 	return nil
 }
