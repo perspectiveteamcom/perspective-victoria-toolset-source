@@ -8,8 +8,9 @@
 | Збір метрик служб | Проєктний `scrape_config`; після встановлення `scrape.yml` агента |
 | Журнали, OTLP, маскування полів | `collector.yaml` агента |
 | Вибірка трас і профілі | `php.env` для FPM, cron та обробників черг |
-| Алерти проєкту | [Правила Grafana та Slack](../devops/project-instance/project-alerts.md) |
-| Одержувачі сповіщень | Центральний `config/alertmanager.yml` |
+| Алерти проєкту | [Правила Grafana](../devops/project-instance/project-alerts.md) |
+| Одержувачі алертів Grafana | [Контактні точки, шаблони та політики Slack](../devops/central-instance/grafana-slack.md) |
+| Одержувачі алертів vmalert | Центральний `config/alertmanager.yml` |
 | Панелі Grafana | Встановлений JSON у `config/grafana-central/dashboards/` |
 | Поведінка конкретного магазину | Власний Magento-модуль через [точки розширення](https://github.com/perspectiveteamcom/magento2-observability/blob/main/README.md#точки-розширення) |
 
@@ -186,6 +187,8 @@ docker compose "${compose_args[@]}" logs --since 2m project-vmalert
 Якщо редактор або процес розгортання замінив файл через перейменування, одиночний Docker bind mount може залишитися на старому файлі. У такому разі перезапустіть відповідний контейнер і повторно перевірте завантажені правила.
 
 ## Маршрути сповіщень
+
+Для стандартних правил Grafana [налаштуйте Slack у центральній Grafana](../devops/central-instance/grafana-slack.md). Нижче описано маршрути для `vmalert` і `project-vmalert`.
 
 Типовий `local-only` у `config/alertmanager.yml` записує сповіщення в локальний приймач. Для робочої доставки створіть receiver з потрібним каналом і додайте маршрут за міткою проєкту:
 

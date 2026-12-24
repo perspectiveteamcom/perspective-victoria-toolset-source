@@ -7,27 +7,9 @@
 
 ## Slack
 
-1. У Slack API створіть застосунок, увімкніть **Incoming Webhooks** і натисніть **Add New Webhook to Workspace**. Виберіть канал. Збережіть URL як секрет. [Інструкція Slack](https://api.slack.com/messaging/webhooks)
-2. У **Alerting → Contact points** створіть або відкрийте **Slack**. Вставте **Webhook URL** для нової точки. У додаткових параметрах задайте обидва поля.
+[Налаштуйте Slack у центральній Grafana](../central-instance/grafana-slack.md). Інструкція охоплює застосунок Slack, шаблони **Observability Slack**, контактну точку, політики й перевірку доставки до та після відновлення.
 
-   - **Title** `{{ template "observability.slack.title" . }}`
-   - **Text Body** `{{ template "observability.slack" . }}`
-
-   Залиште **Disable resolved message** вимкненим. Натисніть **Test** і збережіть.
-3. У **Alerting → Notification policies** створіть маршрут `managed_by = observability` до наявної точки контакту Slack. Вимкніть **Continue matching siblings**. Групуйте за `project, environment, alert_template`, щоб обидва HTTPS endpoints одного проєкту були в одному повідомленні. [Політики Grafana](https://grafana.com/docs/grafana/latest/alerting/configure-notifications/create-notification-policy/)
-4. Задайте **Group wait** `30s`, **Group interval** `5m`, **Repeat interval** `5d`. Залиште повідомлення про відновлення увімкненими. Для іншої частоти можна створити дочірній маршрут за міткою `notification` до тієї ж точки контакту Slack. Перевірте інтервали на вже наявних дочірніх маршрутах.
-
-Якщо повідомлення приходить раніше за **Repeat interval**, перевірте **Alert rules → History** та склад групи. Зміна інстансів або нове спрацювання може відправити повідомлення раніше. [Інтервали Grafana](https://grafana.com/docs/grafana/latest/alerting/fundamentals/notifications/group-alert-notifications/)
-
-При `storefront-access` перевірте `probe_source` та `instance` або `synthetic_journey` в інстансі алерту. Код 403 означає, що конкретний запит центрального монітора відхилили. Знайдіть причину відмови у журналах CDN, WAF або origin за часом, шляхом та вихідною IP-адресою центрального сервера. На час розслідування можна створити **Silence** за точними мітками `project` і `alert_template=storefront-access`. [Silences у Grafana](https://grafana.com/docs/grafana/latest/alerting/configure-notifications/create-silence/)
-
-Порожні **Title** і **Text Body** вмикають стандартний формат із `Value`, `Labels` та довгими URL. Якщо шаблонів ще немає у Grafana, оновіть їх на центральному сервері з каталогу репозиторію командою `./observability alerts --active --restart`.
-
-> 🔴 ways-prod · OpenSearch is unavailable
-
-Щоб посилання в Slack відкривали потрібну Grafana, у `/opt/victoria/.env` задайте `GRAFANA_ROOT_URL=https://grafana.example.com/`, замінивши приклад фактичною HTTPS-адресою. У `/opt/victoria` запустіть `./observability` і виберіть **1. Центр: початкове налаштування та запуск**. Менеджер застосує активний набір Compose-файлів, і Grafana отримає нові змінні середовища. Окремий `docker compose restart` використовує наявні змінні контейнера. Перевірте посилання в новому повідомленні Slack. [Налаштування Grafana](https://grafana.com/docs/grafana/latest/setup-grafana/configure-grafana/#root_url)
-
-**Test приходить, алерт у Firing або Alerting, а Slack мовчить.** Кнопка **Test** надсилає повідомлення прямо до contact point. Перевірте, що маршрут у **Default policy** показує **Delivered to Slack** і має активний інстанс. Одержувач `empty` означає, що алерт не потрапив на маршрут Slack. Стандартні правила комплекту використовують **Default policy**. Окреме іменоване дерево, наприклад `ways.nl`, працює для правил, яким його явно призначено.
+Майстер додає до правил мітку `managed_by=observability`. Щоб спрямувати алерти одного проєкту в його канал, додайте до маршруту умову за міткою `project`. Стовпець «Маршрут» у таблиці відповідає мітці `notification`.
 
 ## Стандартні правила проєкту
 
@@ -54,6 +36,8 @@
 
 ## Налаштування проєкту
 
+Якщо спрацював `storefront-access`, перевірте `probe_source` та `instance` або `synthetic_journey` в інстансі алерту. Код 403 означає, що конкретний запит центрального монітора відхилили. Знайдіть причину відмови у журналах CDN, WAF або origin за часом, шляхом та вихідною IP-адресою центрального сервера. На час розслідування можна створити **Silence** за точними мітками `project` і `alert_template=storefront-access`. [Silences у Grafana](https://grafana.com/docs/grafana/latest/alerting/configure-notifications/create-silence/)
+
 Створіть `config/projects/shop-stage.alerts.yaml`:
 
 ```yaml
@@ -73,7 +57,7 @@ rules:
 
 ## Застосування до підключених проєктів
 
-Оновіть центральний checkout до релізу з новими правилами і готовим CLI. Перевірте локальні `config/projects/*.alerts.yaml` та створіть маршрути Grafana, описані вище.
+Оновіть центральний checkout до релізу з новими правилами і готовим CLI. Перевірте локальні `config/projects/*.alerts.yaml` та [маршрути сповіщень у Slack](../central-instance/grafana-slack.md#5-налаштуйте-політику-сповіщень).
 
 ```bash
 cd /opt/victoria
