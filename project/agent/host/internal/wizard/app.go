@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -17,6 +18,10 @@ func (w *Wizard) fork() bool {
 	return w.feature("otel") && w.Config["server_module"] == "ObservabilityOtel"
 }
 func (w *Wizard) app(capture bool, args ...string) (string, error) {
+	return w.appWithInput(nil, capture, args...)
+}
+
+func (w *Wizard) appWithInput(in io.Reader, capture bool, args ...string) (string, error) {
 	c := w.Config
 	prefix := []string{"-u", c["user"], "--", "env", "OTEL_PHP_AUTOLOAD_ENABLED=false", "OTEL_SDK_DISABLED=true", "OBSERVABILITY_COMPAT_ENABLED=false"}
 	if w.fork() {
@@ -25,6 +30,7 @@ func (w *Wizard) app(capture bool, args ...string) (string, error) {
 	prefix = append(prefix, c["php_bin"], "bin/magento")
 	cmd := w.command("runuser", append(prefix, args...)...)
 	cmd.Dir = c["magento_root"]
+	cmd.Stdin = in
 	var b bytes.Buffer
 	if capture {
 		cmd.Stdout = &b
@@ -37,21 +43,28 @@ func (w *Wizard) checkPackages(root string) error {
 	return magento.Run([]string{"package-check", c["magento_root"], c["server_module"], filepath.Join(root, "otel-fork.json"), c["features"], c["cron_metrics"]}, w.output)
 }
 func (w *Wizard) checkMagentoFeatures() error {
-	if !w.feature("rum") && !w.feature("profiles") {
+	if !w.feature("rum") && !w.feature("profiles") && w.Config["cron_metrics"] != "yes" {
 		return nil
 	}
-	enabled, err := w.app(true, "module:status", "--enabled", "--no-ansi")
-	if err != nil {
-		return fmt.Errorf("перевірка активних Magento-модулів: %w", err)
-	}
-	if !slices.Contains(strings.Fields(enabled), "Perspective_Observability") {
-		return errors.New("модуль Perspective_Observability не активний. Увімкніть його через deployment Magento або оберіть завершення зі збіркою")
+	if err := w.checkBaseModule(); err != nil {
+		return err
 	}
 	if w.feature("rum") {
 		value, err := w.app(true, "config:show", "observability/browser/enabled", "--no-ansi")
 		if err != nil || strings.TrimSpace(value) != "1" {
 			return errors.New("Frontend RUM вимкнено у Magento. Виконайте bin/magento config:set observability/browser/enabled 1 або оберіть завершення зі збіркою")
 		}
+	}
+	return nil
+}
+
+func (w *Wizard) checkBaseModule() error {
+	enabled, err := w.app(true, "module:status", "--enabled", "--no-ansi")
+	if err != nil {
+		return fmt.Errorf("перевірка активних Magento-модулів: %w", err)
+	}
+	if !slices.Contains(strings.Fields(enabled), "Perspective_Observability") {
+		return errors.New("модуль Perspective_Observability не активний. Увімкніть його через deployment Magento або оберіть завершення зі збіркою")
 	}
 	return nil
 }

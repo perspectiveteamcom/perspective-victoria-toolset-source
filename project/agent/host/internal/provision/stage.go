@@ -53,7 +53,7 @@ func stageCopy(source, dir string, old, c settings) error {
 			}
 			return nil
 		}
-		if !d.IsDir() && (rel == "rum-gateway.py" || rel == "profile-gateway.py") {
+		if !d.IsDir() && (rel == "rum-gateway.py" || rel == "profile-gateway.py" || rel == "cron-db-password") {
 			return nil
 		}
 		if d.IsDir() {

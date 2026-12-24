@@ -30,7 +30,7 @@ import (
 
 const usage = `usage: observability-agent <command> [options]
 
-  setup [--prepare | --finish | --check | --inventory | --recover]
+  setup [--prepare | --finish | --cron-metrics | --check | --inventory | --recover]
   otel-distro | otel-extension-build | otel-sapi-stage | otel-launch-stage | otel-runtime-prepare [--help]
   recovery-report STATE
   install-native [--start]

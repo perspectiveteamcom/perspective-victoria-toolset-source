@@ -69,6 +69,7 @@ func (b bundle) finish() error {
 	}
 	text += "На сервері не потрібні центральні скрипти, тести або Node.js.\n"
 	if b.Runtime == "native" {
+		text += "\nДля метрик Magento cron підготуйте [доступ до cron_schedule](mysql-monitoring.md#метрики-magento-cron) на одному вузлі для кожної БД. На чинному сервері запустіть `sudo ./observability-agent setup --cron-metrics` (пункт 8).\n"
 		text += "\nДо вибору MySQL створіть [користувача БД](mysql-monitoring.md). Для очищення перед повторною інсталяцією: `sudo ./observability-agent uninstall-plan` формує лише звіт; усі зміни описані як [ручна деінсталяція](project-uninstallation.md).\n"
 	}
 	if b.Runtime == "hypernode" {

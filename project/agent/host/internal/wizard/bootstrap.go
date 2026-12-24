@@ -98,7 +98,7 @@ func bundleSettings(initial, saved hostconfig.Settings) hostconfig.Settings {
 	return result
 }
 
-const Usage = `usage: observability-agent setup [--prepare | --finish [--skip-magento] | --check | --inventory | --refresh-traces | --recovery-report | --recover]
+const Usage = `usage: observability-agent setup [--prepare | --finish [--skip-magento] | --cron-metrics | --check | --inventory | --refresh-traces | --recovery-report | --recover]
        observability-agent setup --prepare-otel-fpm SETTINGS DIR
        observability-agent otel-runtime-prepare --help`
 
@@ -124,7 +124,7 @@ func Setup(args []string, in io.Reader, out, log io.Writer) error {
 		if len(args) != 3 {
 			return errors.New(Usage)
 		}
-	case "", "--prepare", "--check", "--inventory", "--refresh-traces", "--recover", "--recovery-report":
+	case "", "--prepare", "--cron-metrics", "--check", "--inventory", "--refresh-traces", "--recover", "--recovery-report":
 		if len(args) > 1 {
 			return errors.New(Usage)
 		}
@@ -183,8 +183,8 @@ func Setup(args []string, in io.Reader, out, log io.Writer) error {
 	if action != "" {
 		return w.dispatch(args)
 	}
-	menu := []string{"Підготувати сервер і PHP (до Composer)", "Показати крок Composer", "Завершити після Composer", "Стан служб і PHP", "Журнали агентів", "Відновити перервану операцію", "Інвентаризація для плану переходу (JSON)"}
-	actions := []string{"", "--prepare", "composer", "--finish", "--check", "logs", "--recover", "--inventory"}
+	menu := []string{"Підготувати сервер і PHP (до Composer)", "Показати крок Composer", "Завершити після Composer", "Стан служб і PHP", "Журнали агентів", "Відновити перервану операцію", "Інвентаризація для плану переходу (JSON)", "Метрики Magento cron і heartbeat (SQL) для встановленого агента"}
+	actions := []string{"", "--prepare", "composer", "--finish", "--check", "logs", "--recover", "--inventory", "--cron-metrics"}
 	for w.err == nil && ctx.Err() == nil {
 		w.say("Проєкт " + w.Config["project"] + ": native setup")
 		for i, title := range menu {
@@ -222,6 +222,8 @@ func (w *Wizard) dispatch(args []string) error {
 		return w.prepare()
 	case "--finish":
 		return w.finish(len(args) == 2)
+	case "--cron-metrics":
+		return w.updateCronMetrics()
 	case "--refresh-traces":
 		return w.refresh()
 	case "--check":

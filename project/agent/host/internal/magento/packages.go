@@ -111,7 +111,8 @@ func checkPackages(args []string) error {
 		c["features"] = args[3]
 	}
 	needed := []string{}
-	if c.Has("rum") || c.Has("profiles") || (len(args) > 4 && args[4] == "yes") {
+	cron := len(args) > 4 && args[4] == "yes"
+	if c.Has("rum") || c.Has("profiles") || cron {
 		needed = append(needed, base)
 	}
 	if module == "ObservabilityOtel" {
@@ -122,6 +123,11 @@ func checkPackages(args []string) error {
 	for _, name := range needed {
 		if _, ok := installed[name]; !ok {
 			return errors.New("install Composer package first: " + name)
+		}
+	}
+	if cron {
+		if err := CheckCronModule(args[0]); err != nil {
+			return err
 		}
 	}
 	if module == "" {
@@ -160,6 +166,18 @@ func checkPackages(args []string) error {
 	}
 	if !strings.HasPrefix(lock.Constraint, "dev-") && strings.TrimPrefix(p.Version, "v") != lock.Constraint {
 		return fmt.Errorf("installed OpenTelemetry package version does not match bundle: %s", lock.Constraint)
+	}
+	return nil
+}
+
+// CheckCronModule checks for the base module's independent heartbeat and
+// retention command, including installations without a tracing adapter.
+func CheckCronModule(root string) error {
+	for _, file := range []string{"Cron/Heartbeat.php", "Model/CronRetention.php", "Console/CronRetentionCommand.php", "etc/crontab.xml"} {
+		st, err := os.Stat(filepath.Join(root, "vendor", base, file))
+		if err != nil || !st.Mode().IsRegular() {
+			return errors.New("Magento cron metrics require perspective/module-observability:^1.2 with heartbeat and cron retention support")
+		}
 	}
 	return nil
 }

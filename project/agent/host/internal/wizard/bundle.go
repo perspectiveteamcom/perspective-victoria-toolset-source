@@ -132,6 +132,11 @@ func (w *Wizard) publishBundle(t *transaction, stage string, owner ids) error {
 	if err != nil {
 		return err
 	}
+	if c["cron_metrics"] == "no" {
+		if err := t.remove(filepath.Join(root, "cron-db-password")); err != nil {
+			return err
+		}
+	}
 	bin := filepath.Join(root, "bin")
 	files, err := native.VerifiedBinaries(bin, w.output)
 	if err != nil {

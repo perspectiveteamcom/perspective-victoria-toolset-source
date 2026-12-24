@@ -84,6 +84,9 @@ func (w *Wizard) base() error {
 	if c["cron"] == "yes" {
 		w.choice("create_cron", "Якщо cron магазину відсутній, створити його через Magento cron:install?", true)
 	}
+	if err := w.configureCronMetrics(); err != nil {
+		return err
+	}
 	w.choice("compile", "Виконати DI та static-content deployment після Composer?", true)
 	w.field("locales", "Локалі static-content через пробіл", "en_US")
 	return w.err

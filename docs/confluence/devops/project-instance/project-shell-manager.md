@@ -11,6 +11,7 @@ sudo ./observability-agent setup
 | Обрати параметри, налаштувати служби та перевірити PHP-FPM | `sudo ./observability-agent setup --prepare` |
 | Після встановлення пакетів Composer підключити Magento | `sudo ./observability-agent setup --finish` |
 | Підключити вже розгорнутий Magento без повторної збірки | `sudo ./observability-agent setup --finish --skip-magento` |
+| Налаштувати [метрики Magento cron](mysql-monitoring.md#метрики-magento-cron) на чинному сервері (пункт 8) | `sudo ./observability-agent setup --cron-metrics` |
 | Перевірити стан служб, PHP та джерел метрик | `sudo ./observability-agent setup --check` |
 | Оновити фільтри трас і конфігурацію PHP | `sudo ./observability-agent setup --refresh-traces` |
 | Зібрати інвентаризацію для планування міграції | `./observability-agent setup --inventory > inventory.json` |

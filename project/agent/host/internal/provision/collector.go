@@ -43,23 +43,8 @@ func collectorConfig(dir string, c settings) error {
 	if err != nil {
 		return err
 	}
-	pipes, err := field(v, "service", "pipelines")
-	if err != nil {
+	if err := cronPipeline(v, dir, c); err != nil {
 		return err
-	}
-	if c["cron_metrics"] == "yes" {
-		receiver, err := sqlprobe.Receiver(c)
-		if err != nil {
-			return err
-		}
-		rec["sql_query/magento_cron"] = receiver
-		pipes["metrics/cron"] = object{"receivers": []string{"sql_query/magento_cron"}, "processors": []string{"memory_limiter", "resource/project", "transform/metric_resource", "batch"}, "exporters": []string{"otlp_http/backend"}}
-		if err = hostconfig.Write(filepath.Join(dir, "cron-db-password"), []byte(strings.ReplaceAll(c["cron_db_password"], "$", "$$")), 0640); err != nil {
-			return err
-		}
-	} else {
-		delete(rec, "sql_query/magento_cron")
-		delete(pipes, "metrics/cron")
 	}
 	http, err := field(rec, "otlp", "protocols", "http")
 	if err != nil {
@@ -138,4 +123,42 @@ func scrapeConfig(dir string, c settings) error {
 		config["targets"] = []string{"127.0.0.1:" + c[key]}
 	}
 	return hostconfig.JSON(path, v)
+}
+
+// StageCron preserves the installed Collector's other pipelines and processors.
+func StageCron(dir string, c settings) error {
+	var v object
+	if err := hostconfig.Read(filepath.Join(c["agent_root"], "collector.yaml"), &v); err != nil {
+		return err
+	}
+	if err := cronPipeline(v, dir, c); err != nil {
+		return err
+	}
+	return hostconfig.JSON(filepath.Join(dir, "collector.yaml"), v)
+}
+
+func cronPipeline(v object, dir string, c settings) error {
+	rec, err := field(v, "receivers")
+	if err != nil {
+		return err
+	}
+	pipes, err := field(v, "service", "pipelines")
+	if err != nil {
+		return err
+	}
+	if c["cron_metrics"] == "yes" {
+		receiver, err := sqlprobe.Receiver(c)
+		if err != nil {
+			return err
+		}
+		rec["sql_query/magento_cron"] = receiver
+		pipes["metrics/cron"] = object{"receivers": []string{"sql_query/magento_cron"}, "processors": []string{"memory_limiter", "resource/project", "transform/metric_resource", "batch"}, "exporters": []string{"otlp_http/backend"}}
+		if err = hostconfig.Write(filepath.Join(dir, "cron-db-password"), []byte(strings.ReplaceAll(c["cron_db_password"], "$", "$$")), 0640); err != nil {
+			return err
+		}
+	} else {
+		delete(rec, "sql_query/magento_cron")
+		delete(pipes, "metrics/cron")
+	}
+	return nil
 }

@@ -1,6 +1,7 @@
 package magento
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -74,7 +75,23 @@ func retentionSummary(path string, applied bool, out io.Writer) error {
 	if err := hostconfig.Read(path, &p); err != nil {
 		return err
 	}
-	if p.Format != 1 || p.Minutes < 1440 || p.Changes == nil || p.Blocked == nil || p.Sufficient == nil || len(p.Changes)+len(p.Blocked) > 10000 {
+	return p.summary(applied, out)
+}
+
+// CronRetention validates the Magento response before any changes are offered.
+func CronRetention(raw []byte, applied bool, out io.Writer) (bool, error) {
+	var p retentionPlan
+	if err := json.Unmarshal(raw, &p); err != nil {
+		return false, errors.New("invalid cron retention response from Magento")
+	}
+	if err := p.summary(applied, out); err != nil {
+		return false, err
+	}
+	return *p.Sufficient, nil
+}
+
+func (p retentionPlan) summary(applied bool, out io.Writer) error {
+	if p.Format != 1 || p.Minutes < 1500 || p.Changes == nil || p.Blocked == nil || p.Sufficient == nil || len(p.Changes)+len(p.Blocked) > 10000 {
 		return errors.New("invalid cron retention plan")
 	}
 	fmt.Fprintf(out, "Cron history: потрібно щонайменше %d хвилин для всіх груп і scopes.\n", p.Minutes)

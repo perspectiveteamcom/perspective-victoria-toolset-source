@@ -44,6 +44,10 @@ func (w *Wizard) units() []string {
 	return names
 }
 func (w *Wizard) status() error {
+	return w.statusWithRetention("")
+}
+
+func (w *Wizard) statusWithRetention(backup string) error {
 	if err := journal.Report(w.State, w.output); err != nil {
 		return err
 	}
@@ -119,6 +123,11 @@ func (w *Wizard) status() error {
 		if err := w.checkMagentoFeatures(); err != nil {
 			w.say(err.Error())
 			healthy = false
+		} else if c["cron_metrics"] == "yes" {
+			if err := w.cronRetention(backup); err != nil {
+				w.say(err.Error())
+				healthy = false
+			}
 		}
 	}
 	if healthy && c["finished"] == "yes" {

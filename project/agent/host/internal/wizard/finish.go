@@ -14,6 +14,7 @@ type activation struct {
 }
 
 func (w *Wizard) finish(skip bool) error {
+	explicitSkip := skip
 	c := w.Config
 	if c["prepared"] != "yes" {
 		return errors.New("спочатку виконайте підготовку сервера")
@@ -75,6 +76,9 @@ func (w *Wizard) finish(skip bool) error {
 		return err
 	}
 	w.say("Підключення завершено. Резервні копії: " + t.dir)
+	if !explicitSkip {
+		return w.statusWithRetention(t.dir)
+	}
 	return w.status()
 }
 func (w *Wizard) activate(t *transaction, a *activation, skip, shared bool) error {

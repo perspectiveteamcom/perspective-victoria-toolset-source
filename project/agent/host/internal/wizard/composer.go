@@ -41,7 +41,11 @@ func (w *Wizard) composer() error {
 		}
 	}
 	if base {
-		required = append(required, "perspective/module-observability:^1.0")
+		constraint := "^1.0"
+		if c["cron_metrics"] == "yes" {
+			constraint = "^1.2"
+		}
+		required = append(required, "perspective/module-observability:"+constraint)
 	}
 	for _, r := range repos {
 		w.say("  composer config repositories.perspective-" + r + " git https://github.com/perspectiveteamcom/magento2-" + r + ".git")

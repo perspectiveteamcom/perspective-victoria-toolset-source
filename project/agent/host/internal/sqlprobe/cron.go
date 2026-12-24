@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"os"
 	"os/exec"
 	"os/user"
@@ -59,49 +60,55 @@ func identity(name string) (int, int, error) {
 	gid, err := strconv.Atoi(u.Gid)
 	return uid, gid, err
 }
-func defaults(c settings, out io.Writer) error {
+
+// CronDefaults reads only non-secret connection hints as the Magento deployment user.
+func CronDefaults(c settings) (settings, error) {
 	path := filepath.Join(c["magento_root"], "app/etc/env.php")
 	st, err := os.Stat(path)
-	if os.IsNotExist(err) {
-		return nil
+	if os.IsNotExist(err) || err == nil && !st.Mode().IsRegular() {
+		return nil, nil
 	}
 	if err != nil {
-		return err
-	}
-	if !st.Mode().IsRegular() {
-		return nil
+		return nil, err
 	}
 	if _, _, err = identity(c["user"]); err != nil {
-		return err
+		return nil, err
 	}
 	code := `$e=require $argv[1];$d=$e["db"]["connection"]["default"]??[];echo json_encode(["cron_db_host"=>$d["host"]??"","cron_db_name"=>$d["dbname"]??"","cron_table_prefix"=>$e["db"]["table_prefix"]??""]); `
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	raw, err := exec.CommandContext(ctx, "runuser", "-u", c["user"], "--", "env", "OTEL_PHP_AUTOLOAD_ENABLED=false", c["php_bin"], "-r", code, "--", path).Output()
 	if err != nil {
-		return errors.New("cannot read Magento DB location as deployment user")
+		return nil, errors.New("cannot read Magento DB location as deployment user")
 	}
 	var v map[string]string
 	if err = json.Unmarshal(raw, &v); err != nil {
-		return errors.New("invalid Magento database location")
+		return nil, errors.New("invalid Magento database location")
 	}
+	result := settings{}
 	for _, k := range []string{"cron_db_host", "cron_db_name", "cron_table_prefix"} {
-		if _, ok := v[k]; !ok {
-			return errors.New("missing " + k)
+		value, ok := v[k]
+		if !ok || strings.ContainsAny(value, "\x00\r\n\x1b") {
+			return nil, errors.New("invalid Magento database location")
 		}
+		result[k] = value
 	}
-	h, p, found := strings.Cut(v["cron_db_host"], ":")
-	if found && regexp.MustCompile("^[0-9]+$").MatchString(p) {
-		v["cron_db_host"], v["cron_db_tcp"] = h, p
+	host := result["cron_db_host"]
+	if strings.HasPrefix(host, "/") {
+		result["cron_db_host"] = "127.0.0.1"
+	} else if h, p, err := net.SplitHostPort(host); err == nil {
+		result["cron_db_host"], result["cron_db_tcp"] = h, p
 	}
-	if strings.HasPrefix(v["cron_db_host"], "/") {
-		v["cron_db_host"] = "127.0.0.1"
+	return result, nil
+}
+
+func defaults(c settings, out io.Writer) error {
+	v, err := CronDefaults(c)
+	if err != nil {
+		return err
 	}
 	for _, k := range []string{"cron_db_host", "cron_db_name", "cron_table_prefix", "cron_db_tcp"} {
 		if s, ok := v[k]; ok {
-			if strings.ContainsRune(s, 0) {
-				return errors.New("invalid Magento database location")
-			}
 			if _, err = fmt.Fprintf(out, "%s\x00%s\x00", k, s); err != nil {
 				return err
 			}
@@ -137,7 +144,8 @@ func complete(data []byte) bool {
 			}
 		}
 	}
-	return found["magento.cron.sql.retained.jobs"] && found["magento.cron.sql.heartbeat"] && found["magento.cron.sql.observed"]
+	return found["magento.cron.sql.retained.jobs"] && found["magento.cron.sql.heartbeat"] && found["magento.cron.sql.observed"] &&
+		found["magento.cron.sql.history.since"] && found["magento.cron.sql.history.ready"]
 }
 func cronProbe(ctx context.Context, c settings, out io.Writer) error {
 	if c["cron_metrics"] != "yes" {
