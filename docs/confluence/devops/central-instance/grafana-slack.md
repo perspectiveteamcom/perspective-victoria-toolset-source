@@ -40,7 +40,7 @@ GRAFANA_ROOT_URL=https://grafana.example.com/
 
 ### Якщо групи немає або шаблони застаріли
 
-У каталозі встановлення перевірте наявність [вихідного файлу шаблонів](https://github.com/perspectiveteamcom/perspective-victoria-setup/blob/main/config/grafana/alerting/slack-template.yaml) `config/grafana/alerting/slack-template.yaml`. За потреби [оновіть центр](central-update.md). Для вже підключених проєктів виконайте команду нижче. Вона **перегенерує правила всіх активних проєктів і перезапустить Grafana**. Перед запуском перевірте локальні зміни в `config/projects/*.alerts.yaml`.
+У каталозі встановлення перевірте наявність [вихідного файлу шаблонів](https://github.com/perspectiveteamcom/perspective-victoria-setup/blob/main/config/grafana/alerting/slack-template.yaml) `config/grafana/alerting/slack-template.yaml`. За потреби [оновіть центр](central-update.md). Для вже підключених проєктів виконайте команду нижче. Вона **перегенерує правила всіх активних проєктів і перезапустить центральні `vmagent` та `grafana-server`**. Перед запуском перевірте локальні зміни в `config/projects/*.alerts.yaml`.
 
 ```bash
 cd /opt/victoria
@@ -117,6 +117,16 @@ cd /opt/victoria
 | **Repeat interval** | `5d` | Нагадування про активну групу, склад якої не змінювався |
 
 Натисніть **Save policy**. Перевірте [порядок маршрутів](https://grafana.com/docs/grafana/latest/alerting/configure-notifications/create-notification-policy/). Якщо першою спрацює ширша політика з вимкненим **Continue matching siblings**, Grafana пропустить новий маршрут. Залиште одержувача кореневої політики для решти алертів без змін.
+
+### Збої обчислення правил
+
+Для окремого каналу чергових поставте **першою** під **Default policy** політику з умовами `managed_by = observability` і `alert_scope = central`. Виберіть контактну точку чергових, наприклад `slack-ops`, і вимкніть **Continue matching siblings**. Якщо загальний маршрут `managed_by = observability` уже веде до чергових, додаткова політика не потрібна. Перевірте, що канали магазинів мають умову за `project`.
+
+Правило **Observability · Central → Central monitoring check failures** має мітки `notification=central` та `alert_scope=central`. Мітки `project` і `environment` відсутні. Воно перевіряє кожні 30 с, чи поповнювався лічильник помилок обчислення в організації Grafana 1 за останню хвилину. Воно також реагує на невдалий збір метрик Grafana, відсутність свіжого сигналу та помилку самого запиту до **Operations Metrics**.
+
+Якщо умова тримається 5 хвилин, правило переходить із **Pending** у **Firing**. До доставки в Slack додається **Group wait**. Окремий збій може утримувати умову до хвилини після відновлення. Поодинокі помилки повільних правил дивіться в історії Grafana. Правила проєктів під час помилок запиту зберігають стан, тому збій центру не створює для кожного магазину пару повідомлень `DatasourceError` та відновлення. Час спрацювання перевірок самих сервісів не змінюється.
+
+У **Explore → Operations Metrics** перевірте запит `up{job="grafana-alerting"}`. Очікуване значення — `1`. Для діагностики перегляньте `grafana_alerting_rule_evaluation_failures_total{job="grafana-alerting",org="1"}` та журнал `grafana-server`. Якщо весь сервер або Grafana недоступні, для сповіщення про це потрібна зовнішня перевірка.
 
 ### Окремі канали для команд
 

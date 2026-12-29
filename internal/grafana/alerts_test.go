@@ -13,8 +13,7 @@ import (
 func TestAlertProvisioningPerProject(t *testing.T) {
 	installation := testinstallation.Root(t)
 	root := t.TempDir()
-	for _, name := range []string{"rules.yaml", "slack-template.yaml"} {
-		path := filepath.Join("config/grafana/alerting", name)
+	for _, path := range []string{"config/grafana/alerting/rules.yaml", "config/grafana/alerting/slack-template.yaml", "config/scrape-central.json"} {
 		data, err := os.ReadFile(filepath.Join(installation, path))
 		if err != nil {
 			t.Fatal(err)
@@ -45,6 +44,9 @@ func TestAlertProvisioningPerProject(t *testing.T) {
 			for _, rule := range group["rules"].([]object) {
 				id := str(obj(rule["labels"])["alert_template"])
 				rules[id] = rule
+				if rule["execErrState"] != "KeepLast" || rule["noDataState"] != "KeepLast" {
+					t.Fatalf("%s must retain its state during central failures", id)
+				}
 				switch id {
 				case "mysql", "search", "redis", "varnish", "fpm":
 					if group["interval"] != "10s" || rule["for"] != "30s" {

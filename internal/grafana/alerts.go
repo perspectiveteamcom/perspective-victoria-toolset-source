@@ -336,7 +336,7 @@ func (p AlertProject) rule(id string, rule object) (object, error) {
 	}
 	data = append(data, object{"refId": conditionRef, "datasourceUid": "__expr__", "relativeTimeRange": object{"from": 0, "to": 0}, "model": object{"refId": conditionRef, "type": "math", "expression": expression, "datasource": object{"uid": "__expr__", "type": "__expr__"}}})
 	sum := sha256.Sum256([]byte(p.Project + "/" + id))
-	result := object{"uid": fmt.Sprintf("obs-%x", sum[:12]), "title": title, "for": period, "condition": conditionRef, "noDataState": "KeepLast", "execErrState": "Error", "isPaused": !enabled, "data": data, "labels": object{"project": p.Project, "environment": p.Environment, "severity": severity, "alert_template": id, "managed_by": "observability"}, "annotations": object{"summary": title}}
+	result := object{"uid": fmt.Sprintf("obs-%x", sum[:12]), "title": title, "for": period, "condition": conditionRef, "noDataState": "KeepLast", "execErrState": "KeepLast", "isPaused": !enabled, "data": data, "labels": object{"project": p.Project, "environment": p.Environment, "severity": severity, "alert_template": id, "managed_by": "observability"}, "annotations": object{"summary": title}}
 	if recovery := str(rule["keep_firing_for"]); recovery != "" {
 		result["keepFiringFor"] = recovery
 	}
@@ -361,6 +361,16 @@ func InstallAlerts(root, bundle, project string) error {
 		if str(obj(group)["folder"]) != "Alerts · "+project {
 			return errors.New("alert provisioning file does not match the project")
 		}
+		// Bundles created before central error monitoring still contain Error.
+		for _, raw := range list(obj(group)["rules"]) {
+			rule := obj(raw)
+			if rule["execErrState"] == "Error" && obj(rule["labels"])["managed_by"] == "observability" {
+				rule["execErrState"] = "KeepLast"
+			}
+		}
+	}
+	if _, err := InstallCentralAlerts(root); err != nil {
+		return err
 	}
 	directory := filepath.Join(root, "config/grafana-central/provisioning/alerting")
 	destination := filepath.Join(directory, project+".json")

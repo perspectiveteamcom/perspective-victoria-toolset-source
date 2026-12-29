@@ -80,7 +80,7 @@ func (m *manager) activate() error {
 	if err = run(c.cmd("up", "-d", "--build")); err != nil {
 		return fmt.Errorf("Запуск не завершився. Список Compose-файлів збережено для повтору: %w", err)
 	}
-	if err = run(c.cmd("restart", "grafana-server")); err != nil {
+	if err = c.restartMonitoring(); err != nil {
 		return err
 	}
 	if err = c.reloadAuth(); err != nil {

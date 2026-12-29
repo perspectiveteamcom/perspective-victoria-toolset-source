@@ -53,20 +53,18 @@ rules:
 - Для будь-якого правила задайте `enabled`, `severity`, `title`, `for` або `keep_firing_for`.
 - Для простих порогів задайте `threshold` і `compare: gt|lt`. Для вікон, маршрутів, кодів, кількості зразків і складених порогів змініть `query` або `condition`. Для `errors` задайте `window` і зміщення `history` у секундах. `condition` порівнює поточне `$A` з історичними `$B`, `$C`, `$D`.
 - Повні вирази та ключі є в `config/grafana/alerting/rules.yaml`. Для нового правила вкажіть `title`, `severity`, `for`, `query`, поріг і за потреби `requires`. Власне правило можна створити й у Grafana з Metrics/Logs datasource проєкту та мітками `managed_by=observability`, `project`, `severity`.
-- Відсутні дані зберігають останній стан, якщо саме правило не перевіряє відсутність сигналу. Помилки datasource видно в Grafana. Правки до шаблонних правил застосовуються з YAML.
+- Правила проєкту зберігають останній стан (`KeepLast`) за відсутності даних або помилки запиту. Якщо правило явно перевіряє відсутність сигналу й отримує числовий результат, воно працює зі своїм порогом. Тривалі збої обчислення відстежує [окреме правило центру](../central-instance/grafana-slack.md#збої-обчислення-правил).
 
 ## Застосування до підключених проєктів
 
-Оновіть центральний checkout до релізу з новими правилами і готовим CLI. Перевірте локальні `config/projects/*.alerts.yaml` та [маршрути сповіщень у Slack](../central-instance/grafana-slack.md#5-налаштуйте-політику-сповіщень).
+Установіть [потрібну версію CLI](../central-instance/central-update.md) на центральному сервері. Перевірте локальні `config/projects/*.alerts.yaml` та [маршрути сповіщень у Slack](../central-instance/grafana-slack.md#5-налаштуйте-політику-сповіщень).
 
 ```bash
 cd /opt/victoria
-git pull --ff-only
-# Встановіть відповідний runtime-архів за інструкцією setup-репозиторію.
 ./observability alerts --active --restart
 ```
 
-Команда `alerts --active` читає активний список центрального Compose та оновлює правила всіх комплектів у ньому. `--restart` один раз перезапускає Grafana після запису provisioning. Для поетапної перевірки спочатку запустіть `./observability alerts --bundle projects/shop-stage`. Додайте `--install` для встановлення одного проєкту, після чого перезавантажте provisioning через Grafana Admin API або перезапустіть Grafana.
+Команда `alerts --active` читає активний список центрального Compose та оновлює правила всіх комплектів у ньому. `--restart` перезапускає центральні `vmagent` та `grafana-server` після запису конфігурації. Для поетапної перевірки спочатку запустіть `./observability alerts --bundle projects/shop-stage`. Додайте `--install` для встановлення одного проєкту, після чого перезапустіть Grafana. Якщо при цьому вперше додано збір метрик Grafana, перезапустіть також центральний `vmagent`.
 
 У **Alerting → Alert rules** перевірте папки активних проєктів у розділі **Grafana-managed**, стан `http5xx` та маршрути для 403 і відсутніх результатів. Оновлення вимикає **Manage alerts via Alerting UI** для проєктних Metrics та Service health datasource. Grafana далі використовує їх для запитів у правилах, панелях та Explore.
 

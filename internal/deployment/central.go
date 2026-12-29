@@ -75,6 +75,9 @@ func Central(args []string) error {
 	if err = configfile.JSON(filepath.Join(root, "config/scrape-central.json"), scrape, 0644); err != nil {
 		return err
 	}
+	if _, err = grafana.InstallCentralAlerts(root); err != nil {
+		return err
+	}
 	config := object{"name": "victoria-central", "services": services, "networks": object{"backend": object{}}, "volumes": volumes}
 	data, err := configfile.MarshalYAML(config)
 	if err != nil {

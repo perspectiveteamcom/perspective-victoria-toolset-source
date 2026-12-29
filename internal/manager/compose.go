@@ -31,10 +31,11 @@ var sharedServices = []sharedMonitoring{
 }
 
 type compose struct {
-	m           *manager
-	project     string
-	files       []string
-	sharedFiles []string
+	m                  *manager
+	project            string
+	files              []string
+	sharedFiles        []string
+	alertScrapeChanged bool
 }
 
 func (c compose) cmd(args ...string) *exec.Cmd {
@@ -189,8 +190,23 @@ func (c *compose) syncSharedMonitoring() error {
 		}
 	}
 	c.loadSharedFiles()
-	return nil
+	changed, err := grafana.InstallCentralAlerts(c.m.root)
+	if err != nil || !changed {
+		return err
+	}
+	// A new container will already see the updated bind mount at first start.
+	id, err := output(c.cmd("ps", "-q", "vmagent"))
+	c.alertScrapeChanged = id != ""
+	return err
 }
+
+func (c compose) restartMonitoring() error {
+	if c.alertScrapeChanged {
+		return run(c.cmd("restart", "vmagent", "grafana-server"))
+	}
+	return run(c.cmd("restart", "grafana-server"))
+}
+
 func (c compose) stopLegacy() error {
 	id, err := output(c.cmd("ps", "-q", "grafana"))
 	if err != nil || id == "" {
@@ -261,6 +277,11 @@ func (m *manager) centralSetup() error {
 	}
 	if err = run(c.cmd("up", "-d")); err != nil {
 		return err
+	}
+	if c.alertScrapeChanged {
+		if err = c.restartMonitoring(); err != nil {
+			return err
+		}
 	}
 	if err = c.reloadAuth(); err != nil {
 		return err

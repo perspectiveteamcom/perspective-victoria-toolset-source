@@ -16,7 +16,7 @@ func RefreshAlerts(args []string) error {
 	bundle := flags.String("bundle", "", "existing project bundle directory")
 	install := flags.Bool("install", false, "install rules for the given bundle")
 	active := flags.Bool("active", false, "install rules for all active projects")
-	restart := flags.Bool("restart", false, "restart Grafana after installing active rules")
+	restart := flags.Bool("restart", false, "restart central vmagent and Grafana after installing active rules")
 	if err := flags.Parse(args); err != nil {
 		return err
 	}
@@ -58,7 +58,7 @@ func RefreshAlerts(args []string) error {
 		}
 	}
 	if *restart {
-		return run(compose.cmd("restart", "grafana-server"))
+		return run(compose.cmd("restart", "vmagent", "grafana-server"))
 	}
 	return nil
 }
